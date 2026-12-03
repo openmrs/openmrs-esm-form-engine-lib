@@ -131,9 +131,9 @@ describe('Z-score helpers in a form', () => {
 
     await user.click(screen.getByRole('button', { name: 'Add' }));
 
-    const heights = await screen.findAllByRole('spinbutton', { name: /follow-up height/i });
+    await waitFor(() => expect(screen.getAllByRole('spinbutton', { name: /follow-up height/i })).toHaveLength(2));
+    const heights = screen.getAllByRole('spinbutton', { name: /follow-up height/i });
     const weights = screen.getAllByRole('spinbutton', { name: /follow-up weight/i });
-    expect(heights).toHaveLength(2);
 
     await user.type(heights[1], '140');
     await user.type(weights[1], '35');

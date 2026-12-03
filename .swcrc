@@ -11,7 +11,7 @@
     },
     "transform": {
       "react": {
-        "runtime": "classic"
+        "runtime": "automatic"
       }
     },
     "target": "es2020",
