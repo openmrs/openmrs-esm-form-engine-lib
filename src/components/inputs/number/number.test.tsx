@@ -96,6 +96,41 @@ describe('NumberField Component', () => {
     expect(mockSetFieldValue).toHaveBeenCalledWith(150);
   });
 
+  it('leaves the field empty, not 0, when the value is cleared', async () => {
+    const user = userEvent.setup();
+    const mockSetFieldValue = vi.fn();
+
+    const ControlledNumberField = () => {
+      const [value, setValue] = useState<number | null>(65);
+
+      return (
+        <NumberField
+          field={numberFieldMock}
+          value={value}
+          errors={[]}
+          warnings={[]}
+          setFieldValue={(newValue) => {
+            mockSetFieldValue(newValue);
+            setValue(newValue);
+          }}
+        />
+      );
+    };
+
+    await act(() => render(<ControlledNumberField />));
+
+    const inputElement = screen.getByLabelText('Weight(kg):') as HTMLInputElement;
+    await user.clear(inputElement);
+
+    expect(mockSetFieldValue).toHaveBeenLastCalledWith(null);
+    expect(inputElement).toHaveValue(null);
+
+    await user.type(inputElement, '70');
+
+    expect(mockSetFieldValue).toHaveBeenLastCalledWith(70);
+    expect(inputElement).toHaveValue(70);
+  });
+
   it('displays error message when invalid', async () => {
     await renderNumberField({
       field: numberFieldMock,
