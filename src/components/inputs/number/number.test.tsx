@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { vi, describe, it, expect, beforeEach, type Mock } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { act, render, screen } from '@testing-library/react';
+import { type FormField } from '../../../types';
 import { useFormProviderContext } from '../../../provider/form-provider';
 import NumberField from './number.component';
 
@@ -11,7 +12,7 @@ vi.mock('../../../provider/form-provider', () => ({
 
 const mockUseFormProviderContext = useFormProviderContext as Mock;
 
-const numberFieldMock = {
+const numberFieldMock: FormField = {
   label: 'Weight(kg):',
   type: 'obs',
   id: 'weight',
@@ -69,13 +70,25 @@ describe('NumberField Component', () => {
     const user = userEvent.setup();
     const mockSetFieldValue = vi.fn();
 
-    await renderNumberField({
-      field: numberFieldMock,
-      value: '',
-      errors: [],
-      warnings: [],
-      setFieldValue: mockSetFieldValue,
-    });
+    // NumberInput shows the `value` prop, so pass each change back in like the form renderer does
+    const ControlledNumberField = () => {
+      const [value, setValue] = useState<number | ''>('');
+
+      return (
+        <NumberField
+          field={numberFieldMock}
+          value={value}
+          errors={[]}
+          warnings={[]}
+          setFieldValue={(newValue) => {
+            mockSetFieldValue(newValue);
+            setValue(newValue);
+          }}
+        />
+      );
+    };
+
+    await act(() => render(<ControlledNumberField />));
 
     const inputElement = screen.getByLabelText('Weight(kg):') as HTMLInputElement;
     await user.type(inputElement, '150');
