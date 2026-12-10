@@ -270,7 +270,10 @@ function processObsGroup(obsForSubmission: OpenmrsObs[], groupField: FormField, 
       processObsGroup(nestedObsGroup, member, fields);
       addObsToList(obsGroup.groupMembers, nestedObsGroup);
     } else if (hasSubmission(member)) {
-      addObsToList(obsGroup.groupMembers, member.meta.submission.newValue);
+      // new attachments will be processed later
+      if (!hasRendering(member, 'file') && !hasRendering(member, 'predefined-annotation')) {
+        addObsToList(obsGroup.groupMembers, member.meta.submission.newValue);
+      }
       addObsToList(obsGroup.groupMembers, member.meta.submission.voidedValue);
     }
   });

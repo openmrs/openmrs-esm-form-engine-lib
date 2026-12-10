@@ -557,6 +557,40 @@ describe('golden encounter payloads: new encounters', () => {
     // endpoint, retained ones are left untouched
     expect(toEncounterPayload(context).obs).toEqual([{ uuid: 'voided-attachment-uuid', voided: true }]);
   });
+
+  it('does not submit a new annotation or file inside an obs group as an obs', async () => {
+    const fields = [
+      buildObsGroup('reviewGroup', [
+        buildField({
+          id: 'reviewDiagram',
+          label: 'Body diagram',
+          questionOptions: { rendering: 'predefined-annotation' },
+        }),
+        buildField({ id: 'reviewNote', label: 'Wound description', questionOptions: { rendering: 'text' } }),
+        buildField({ id: 'painScore', label: 'Pain score (0-10)', questionOptions: { rendering: 'number' } }),
+        buildField({ id: 'woundPhoto', label: 'Wound photo', questionOptions: { rendering: 'file' } }),
+      ]),
+    ];
+
+    const payload = await preparePayload(
+      { fields },
+      {
+        reviewDiagram: [{ templateId: '001', fileName: 'front-body.png', base64Content: 'data:image/png;base64,AAAA' }],
+        reviewNote: 'Small cut on the left side of the abdomen',
+        painScore: 4,
+        woundPhoto: [{ fileName: 'wound-photo.png', fileDescription: 'Photo of the wound' }],
+      },
+    );
+
+    // The group should contain only the text and number answers. The annotation and the file are uploaded separately after the encounter is saved.
+    expect(payload.obs[0].groupMembers).toEqual([
+      expect.objectContaining({
+        value: 'Small cut on the left side of the abdomen',
+        formFieldPath: 'rfe-forms-reviewNote',
+      }),
+      expect.objectContaining({ value: 4, formFieldPath: 'rfe-forms-painScore' }),
+    ]);
+  });
 });
 
 describe('golden encounter payloads: edited encounters', () => {
