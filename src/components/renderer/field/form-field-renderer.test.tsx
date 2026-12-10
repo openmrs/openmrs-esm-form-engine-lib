@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, screen } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildField, renderWithFormContext, createTestFormContext } from '../../../test-support';
@@ -126,7 +126,7 @@ describe('field change processing', () => {
     if (sessionMode === 'enter') {
       await user.click(unspecified);
     }
-    expect(unspecified).toBeChecked();
+    await waitFor(() => expect(unspecified).toBeChecked());
     const spies = observeChanges();
 
     await user.type(input, 'a');
