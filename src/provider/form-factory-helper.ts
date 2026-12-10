@@ -71,10 +71,18 @@ const focusableSelector = [
  * visible sign.
  */
 export function revealInvalidFields(invalidFields: FormField[], t: TFunction) {
-  const [firstInvalidField] = invalidFields;
-  if (!firstInvalidField) {
+  if (!invalidFields.length) {
     return;
   }
+
+  // Added repeat rows sit at the end of the form's fields but are shown beside the row they repeat,
+  // so the first invalid field is the one that comes first on the page, not the first in the list.
+  const invalidFieldIds = new Set(invalidFields.map((field) => field.id));
+  const fieldContainer = Array.from(document.querySelectorAll<HTMLElement>('[data-form-field-id]')).find((element) =>
+    invalidFieldIds.has(element.dataset.formFieldId),
+  );
+  const firstInvalidField =
+    invalidFields.find((field) => field.id === fieldContainer?.dataset.formFieldId) ?? invalidFields[0];
 
   showSnackbar({
     title: String(t('formHasInvalidFields', 'Some fields need your attention')),
@@ -88,9 +96,6 @@ export function revealInvalidFields(invalidFields: FormField[], t: TFunction) {
     isLowContrast: false,
   });
 
-  const fieldContainer = Array.from(document.querySelectorAll<HTMLElement>('[data-form-field-id]')).find(
-    (element) => element.dataset.formFieldId === firstInvalidField.id,
-  );
   if (!fieldContainer) {
     return;
   }

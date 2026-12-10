@@ -235,6 +235,23 @@ describe('revealInvalidFields', () => {
     });
   });
 
+  it('reveals the invalid field shown first on the page, as an added repeat row sits last in the form fields', () => {
+    const repeatedRow = renderFieldContainer('period_1');
+    const later = renderFieldContainer('later');
+
+    revealInvalidFields(
+      [buildField({ id: 'later', label: 'Later' }), buildField({ id: 'period_1', label: 'Period' })],
+      interpolate,
+    );
+
+    expect(repeatedRow.container.scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' });
+    expect(repeatedRow.input).toHaveFocus();
+    expect(later.container.scrollIntoView).not.toHaveBeenCalled();
+    expect(showSnackbar).toHaveBeenCalledWith(
+      expect.objectContaining({ subtitle: 'Fields to complete or correct: 2. First: Period' }),
+    );
+  });
+
   it('still shows the snackbar when the field is not on the page', () => {
     revealInvalidFields([buildField({ id: 'missing', label: 'Missing' })], interpolate);
 
