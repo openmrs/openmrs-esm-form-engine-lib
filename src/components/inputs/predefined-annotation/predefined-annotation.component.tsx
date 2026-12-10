@@ -21,13 +21,15 @@ const PredefinedAnnotation: React.FC<FormFieldInputProps<Array<AnnotatedAttachme
   const { t } = useTranslation();
   const { sessionMode } = useFormProviderContext();
 
+  const annotatedAttachmentsValues = useMemo(() => (Array.isArray(value) ? value : []), [value]);
+
   const annotatedAttachmentsMap = useMemo(() => {
     const attachmentMap = new Map<string, AnnotatedAttachment>();
-    value
-      ?.filter((attachment) => !attachment.voided)
+    annotatedAttachmentsValues
+      .filter((attachment) => !attachment.voided)
       .forEach((attachment) => attachmentMap.set(attachment.templateId, attachment));
     return attachmentMap;
-  }, [value]);
+  }, [annotatedAttachmentsValues]);
 
   const handleEditTemplate = useCallback(
     async (template: AnnotationTemplate) => {
@@ -40,7 +42,7 @@ const PredefinedAnnotation: React.FC<FormFieldInputProps<Array<AnnotatedAttachme
           title: t(template.label),
           annotationComments: currentAnnotatedAttachment?.fileDescription ?? null,
           onSave: (annotatedAttachment: Omit<AnnotatedAttachment, 'templateId'>) => {
-            const currentAnnotatedAttachments = value ? [...value] : [];
+            const currentAnnotatedAttachments = [...annotatedAttachmentsValues];
             const existingAnnotatedAttachmentIndex = currentAnnotatedAttachments.findIndex(
               (a) => a.templateId === template.id && !a.voided,
             );
@@ -72,7 +74,7 @@ const PredefinedAnnotation: React.FC<FormFieldInputProps<Array<AnnotatedAttachme
         });
       }
     },
-    [value, setFieldValue, annotatedAttachmentsMap, t],
+    [annotatedAttachmentsValues, setFieldValue, annotatedAttachmentsMap, t],
   );
 
   if (field.isHidden) {
