@@ -1,4 +1,5 @@
 export { default as ageValidationForm } from './age-validation-form.json';
+export { default as annotationTestForm } from './annotation-test-form.json';
 export { default as artComponentBody } from './component-art.json';
 export { default as bmiForAgeScoreTestSchema } from './zscore-bmi-for-age-form.json';
 export { default as bmiForm } from './bmi-test-form.json';
