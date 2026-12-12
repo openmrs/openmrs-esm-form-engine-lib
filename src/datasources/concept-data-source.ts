@@ -21,6 +21,10 @@ interface ConceptMapping {
 }
 
 interface ConceptResource extends OpenmrsResource {
+  conceptClass?: {
+    uuid?: string;
+    display?: string;
+  };
   mappings?: Array<ConceptMapping>;
 }
 
@@ -35,35 +39,23 @@ export class ConceptDataSource extends BaseOpenMRSDataSource {
     }
 
     const representation = config?.conceptSourceUuid ? codedConceptRepresentation : baseConceptRepresentation;
-    let searchUrl = `${restBaseUrl}/concept?name=&searchType=fuzzy&v=${representation}`;
-    if (config?.class) {
-      if (typeof config.class == 'string') {
-        const urlParts = searchUrl.split('searchType=fuzzy');
-        searchUrl = `${urlParts[0]}searchType=fuzzy&class=${config.class}&${urlParts[1]}`;
-      } else {
-        return openmrsFetch(searchTerm ? `${searchUrl}&q=${searchTerm}` : searchUrl).then(({ data }) => {
-          return data.results.filter(
-            (concept) => concept.conceptClass && config.class.includes(concept.conceptClass.uuid),
-          );
-        });
-      }
+
+    if (Array.isArray(config?.class)) {
+      return this.searchConceptsInClasses(searchTerm, config.class, representation);
     }
 
     if (config?.concept && config?.useSetMembersByConcept) {
-      let urlParts = searchUrl.split('?name=&searchType=fuzzy&v=');
       const setMemberRepresentation = config?.conceptSourceUuid
         ? 'custom:(uuid,setMembers:(uuid,display,mappings:(conceptMapType:(uuid,display),conceptReferenceTerm:(code,conceptSource:(uuid)))))'
         : 'custom:(uuid,setMembers:(uuid,display))';
-      searchUrl = `${urlParts[0]}/${config.concept}?v=${setMemberRepresentation}`;
-      return openmrsFetch(searchTerm ? `${searchUrl}&q=${searchTerm}` : searchUrl).then(({ data }) => {
+      const conceptSetUrl = `${restBaseUrl}/concept/${config.concept}?v=${setMemberRepresentation}`;
+      return openmrsFetch(searchTerm ? `${conceptSetUrl}&q=${searchTerm}` : conceptSetUrl).then(({ data }) => {
         // return the setMembers from the retrieved concept object
         return data['setMembers'];
       });
     }
 
-    return openmrsFetch(searchTerm ? `${searchUrl}&q=${searchTerm}` : searchUrl).then(({ data }) => {
-      return data.results;
-    });
+    return this.searchConcepts(searchTerm, representation, config?.class);
   }
 
   fetchSingleItem(uuid: string, config?: Record<string, any>): Promise<ConceptResource | null> {
@@ -75,6 +67,39 @@ export class ConceptDataSource extends BaseOpenMRSDataSource {
     const item = super.toUuidAndDisplay(data);
     const code = this.getConceptSourceMapping(data, config?.conceptSourceUuid)?.conceptReferenceTerm?.code;
     return code ? { ...item, code } : item;
+  }
+
+  /**
+   * The search term is sent as `name`, not `q`. The backend's concept search handler doesn't support `q`, and
+   * sending it makes the backend fall back to a search that ignores `class`.
+   */
+  private searchConcepts(
+    searchTerm: string,
+    representation: string,
+    conceptClass?: string,
+  ): Promise<Array<ConceptResource>> {
+    const name = encodeURIComponent(searchTerm ?? '');
+    const classParam = conceptClass ? `&class=${conceptClass}` : '';
+    return openmrsFetch(`${restBaseUrl}/concept?name=${name}&searchType=fuzzy${classParam}&v=${representation}`).then(
+      ({ data }) => data.results,
+    );
+  }
+
+  /**
+   * The backend accepts a single class per search, so this makes one request per class.
+   */
+  private async searchConceptsInClasses(
+    searchTerm: string,
+    conceptClasses: Array<string>,
+    representation: string,
+  ): Promise<Array<ConceptResource>> {
+    const results = await Promise.all(
+      conceptClasses.map((conceptClass) => this.searchConcepts(searchTerm, representation, conceptClass)),
+    );
+
+    // The backend ignores a class it doesn't recognise and returns concepts of every class
+    const concepts = results.flat().filter((concept) => conceptClasses.includes(concept.conceptClass?.uuid));
+    return Array.from(new Map(concepts.map((concept) => [concept.uuid, concept])).values());
   }
 
   private getConceptSourceMapping(concept: ConceptResource, conceptSourceUuid?: string): ConceptMapping | undefined {
