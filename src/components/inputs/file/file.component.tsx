@@ -77,19 +77,18 @@ const File: React.FC<FormFieldInputProps<Array<Attachment>>> = ({ field, value, 
         </div>
       )}
       <div className={styles.thumbnailGrid}>
-        {value &&
-          value
-            .filter((file) => !file.voided)
-            .map((file, index) => (
-              <div className={styles.thumbnailContainer}>
-                <FileThumbnail
-                  title={file.fileName}
-                  src={file.base64Content}
-                  bytesContentFamily={file.fileType}
-                  removeFileCb={() => handleRemoveFile(index)}
-                />
-              </div>
-            ))}
+        {value?.map((file, index) =>
+          file.voided ? null : (
+            <div key={file.uuid ?? `${file.fileName}-${index}`} className={styles.thumbnailContainer}>
+              <FileThumbnail
+                title={file.fileName}
+                src={file.base64Content}
+                bytesContentFamily={file.fileType}
+                removeFileCb={() => handleRemoveFile(index)}
+              />
+            </div>
+          ),
+        )}
       </div>
     </div>
   );
