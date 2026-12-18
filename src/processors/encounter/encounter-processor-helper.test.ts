@@ -132,6 +132,63 @@ describe('getMutableSessionProps', () => {
     expect(getMutableSessionProps(context).encounterDate).toEqual(new Date('2026-06-01T10:00:00.000Z'));
   });
 
+  describe('an encounter date chosen in the form', () => {
+    const encounterDateField = (date: Date) =>
+      withSubmission(
+        buildField({ id: 'encDate', type: 'encounterDatetime', questionOptions: { rendering: 'date' } }),
+        date,
+      );
+    const stoppedVisit = visitFixture({
+      startDatetime: '2026-06-10T09:00:00.000Z',
+      stopDatetime: '2026-06-10T17:00:00.000Z',
+    });
+
+    it("should move a date before the visit start, on the visit's first day, to the visit start", () => {
+      const context = buildContext({
+        formFields: [encounterDateField(new Date('2026-06-10T00:00:00.000Z'))],
+        visit: visitFixture({ startDatetime: '2026-06-10T09:00:00.000Z' }),
+      });
+
+      expect(getMutableSessionProps(context).encounterDate).toEqual(new Date('2026-06-10T09:00:00.000Z'));
+    });
+
+    it('should move a date after the visit stop, on the day the visit stopped, to the visit stop', () => {
+      const context = buildContext({
+        formFields: [encounterDateField(new Date('2026-06-10T20:00:00.000Z'))],
+        visit: stoppedVisit,
+      });
+
+      expect(getMutableSessionProps(context).encounterDate).toEqual(new Date('2026-06-10T17:00:00.000Z'));
+    });
+
+    it('should keep a date on another day than the visit, for the backend to reject', () => {
+      const anotherDay = new Date('2026-06-15T09:00:00.000Z');
+      const context = buildContext({ formFields: [encounterDateField(anotherDay)], visit: stoppedVisit });
+
+      expect(getMutableSessionProps(context).encounterDate).toEqual(anotherDay);
+    });
+
+    it('should move the changed date of an edited encounter the same way', () => {
+      const context = buildContext({
+        formFields: [encounterDateField(new Date('2026-06-10T08:00:00.000Z'))],
+        visit: stoppedVisit,
+        domainObjectValue: { uuid: 'encounter-uuid', encounterDatetime: '2026-06-10T10:00:00.000Z' },
+      });
+
+      expect(getMutableSessionProps(context).encounterDate).toEqual(new Date('2026-06-10T09:00:00.000Z'));
+    });
+
+    it('should keep the stored date of an edited encounter whose date was not changed, even outside its visit', () => {
+      const context = buildContext({
+        formFields: [buildField({ id: 'encDate', type: 'encounterDatetime', questionOptions: { rendering: 'date' } })],
+        visit: stoppedVisit,
+        domainObjectValue: { uuid: 'encounter-uuid', encounterDatetime: '2026-06-10T08:00:00.000Z' },
+      });
+
+      expect(getMutableSessionProps(context).encounterDate).toEqual(new Date('2026-06-10T08:00:00.000Z'));
+    });
+  });
+
   it('should prefer the submitted role, provider, and location over the session defaults', () => {
     const context = buildContext({
       formFields: [

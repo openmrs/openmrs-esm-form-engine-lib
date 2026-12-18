@@ -2,6 +2,7 @@ import {
   clearSubmission,
   flattenObsList,
   getDateWithinVisitWindow,
+  getEncounterDateWithinVisit,
   gracefullySetSubmission,
   hasRendering,
   hasSubmission,
@@ -184,6 +185,69 @@ describe('getDateWithinVisitWindow', () => {
     } as Visit;
 
     expect(getDateWithinVisitWindow(date, visit)).toEqual(new Date('2026-06-12T09:00:00.000Z'));
+  });
+});
+
+describe('getEncounterDateWithinVisit', () => {
+  const visit = {
+    startDatetime: '2026-06-10T09:00:00.000Z',
+    stopDatetime: '2026-06-11T17:00:00.000Z',
+  } as Visit;
+
+  it('should return the date unchanged when there is no visit', () => {
+    const date = new Date('2026-06-10T00:00:00.000Z');
+
+    expect(getEncounterDateWithinVisit(date, undefined)).toEqual(date);
+  });
+
+  it('should return the date unchanged when it falls within the visit window', () => {
+    const date = new Date('2026-06-10T12:00:00.000Z');
+
+    expect(getEncounterDateWithinVisit(date, visit)).toEqual(date);
+  });
+
+  it('should return the visit start for a date before it on the day the visit started', () => {
+    const midnight = new Date('2026-06-10T00:00:00.000Z');
+
+    expect(getEncounterDateWithinVisit(midnight, visit)).toEqual(new Date('2026-06-10T09:00:00.000Z'));
+  });
+
+  it('should return the visit stop for a date after it on the day the visit stopped', () => {
+    const evening = new Date('2026-06-11T20:00:00.000Z');
+
+    expect(getEncounterDateWithinVisit(evening, visit)).toEqual(new Date('2026-06-11T17:00:00.000Z'));
+  });
+
+  it('should return the date unchanged when it is on a day before the visit started', () => {
+    const dayBefore = new Date('2026-06-09T12:00:00.000Z');
+
+    expect(getEncounterDateWithinVisit(dayBefore, visit)).toEqual(dayBefore);
+  });
+
+  it('should return the date unchanged when it is on a day after the visit stopped', () => {
+    const dayAfter = new Date('2026-06-12T08:00:00.000Z');
+
+    expect(getEncounterDateWithinVisit(dayAfter, visit)).toEqual(dayAfter);
+  });
+
+  it('should not move a date after the start of a visit that has not stopped', () => {
+    const date = new Date('2026-06-20T12:00:00.000Z');
+
+    expect(getEncounterDateWithinVisit(date, { startDatetime: '2026-06-10T09:00:00.000Z' } as Visit)).toEqual(date);
+  });
+
+  it('should return the bound of a visit that starts and stops at the same second for a time in that minute', () => {
+    const instantVisit = {
+      startDatetime: '2026-06-10T09:30:42.000Z',
+      stopDatetime: '2026-06-10T09:30:42.000Z',
+    } as Visit;
+
+    expect(getEncounterDateWithinVisit(new Date('2026-06-10T09:30:00.000Z'), instantVisit)).toEqual(
+      new Date('2026-06-10T09:30:42.000Z'),
+    );
+    expect(getEncounterDateWithinVisit(new Date('2026-06-10T09:31:00.000Z'), instantVisit)).toEqual(
+      new Date('2026-06-10T09:30:42.000Z'),
+    );
   });
 });
 

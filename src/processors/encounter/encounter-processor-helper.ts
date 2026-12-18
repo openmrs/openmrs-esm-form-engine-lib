@@ -10,7 +10,7 @@ import {
   type PersonAttribute,
 } from '../../types';
 import { createAttachment, savePatientIdentifier, savePersonAttribute, saveProgramEnrollment } from '../../api';
-import { hasRendering, hasSubmission } from '../../utils/common-utils';
+import { getEncounterDateWithinVisit, hasRendering, hasSubmission } from '../../utils/common-utils';
 import dayjs from 'dayjs';
 import { assignedObsIds, constructObs, voidObs } from '../../adapters/obs-adapter';
 import { type FormContextProps } from '../../provider/form-provider';
@@ -204,9 +204,14 @@ export function getMutableSessionProps(context: FormContextProps): MutableSessio
   // Active visits should use the backend default so client clock skew does not
   // submit future encounter datetimes.
   const defaultEncounterDate = visit?.stopDatetime ? sessionDate : undefined;
-  const encounterDate =
-    explicitEncounterDate ??
-    (encounter?.encounterDatetime ? new Date(encounter.encounterDatetime) : defaultEncounterDate);
+  // A date chosen in the form can fall just outside the visit on the day it started
+  // or stopped (a date-only picker gives 00:00), which the backend rejects. An edited
+  // encounter whose date was not changed keeps its stored date.
+  const encounterDate = explicitEncounterDate
+    ? getEncounterDateWithinVisit(explicitEncounterDate, visit)
+    : encounter?.encounterDatetime
+    ? new Date(encounter.encounterDatetime)
+    : defaultEncounterDate;
   const encounterLocation =
     formFields.find((field) => field.type === 'encounterLocation')?.meta.submission?.newValue ||
     encounter?.location?.uuid ||
