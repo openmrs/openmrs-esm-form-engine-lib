@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { type FormSection, type FormPage } from '../../../types';
 import { isTrue } from '../../../utils/boolean-utils';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +9,7 @@ import { ChevronDownIcon, ChevronUpIcon } from '@openmrs/esm-framework';
 import classNames from 'classnames';
 import { pageObserver } from '../../sidebar/page-observer';
 import { useScrollSpy } from '../../../hooks/useScrollSpy';
+import { isSectionInitiallyExpanded } from '../../../utils/form-page-utils';
 
 interface PageRendererProps {
   page: FormPage;
@@ -93,16 +94,23 @@ function CollapsibleSectionContainer({
   isFormExpanded,
 }: CollapsibleSectionContainerProps) {
   const { t } = useTranslation();
-  const [isSectionOpen, setIsSectionOpen] = useState(isFormExpanded);
+  const [isSectionOpen, setIsSectionOpen] = useState(() => isSectionInitiallyExpanded(section, isFormExpanded));
+  const previousIsFormExpanded = useRef(isFormExpanded);
 
+  // Only a change of the form-level toggle overrides the section's own state, so that a section
+  // the schema collapses stays collapsed until the toggle is used.
   useEffect(() => {
-    setIsSectionOpen(isFormExpanded);
+    if (previousIsFormExpanded.current !== isFormExpanded) {
+      previousIsFormExpanded.current = isFormExpanded;
+      setIsSectionOpen(isFormExpanded);
+    }
   }, [isFormExpanded]);
 
   return (
     <AccordionItem
       title={t(section.label)}
       open={isSectionOpen}
+      onHeadingClick={({ isOpen }) => setIsSectionOpen(isOpen)}
       className={classNames(styles.sectionContainer, {
         [styles.firstSection]: sectionIndex === 0,
         [styles.lastSection]: sectionIndex === visibleSections.length - 1,
