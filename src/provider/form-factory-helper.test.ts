@@ -44,6 +44,20 @@ describe('validateForm', () => {
     expect(context.updateFormField).toHaveBeenCalledWith(field);
   });
 
+  it('fails a ui-select-extended field holding text that was typed without selecting an item', () => {
+    const field = buildField({
+      id: 'diagnosis',
+      type: 'diagnosis',
+      questionOptions: { rendering: 'ui-select-extended', isSearchable: true },
+    });
+    field.meta.unselectedText = 'Conjunctivitis';
+    const context = buildContext([field], { diagnosis: null });
+
+    expect(validateForm(context)).toBe(false);
+    expect(field.meta.submission.errors).toEqual([expect.objectContaining({ errCode: 'field.unselectedText' })]);
+    expect(context.addInvalidField).toHaveBeenCalledWith(field);
+  });
+
   it('merges the errors into any submission already on the field', () => {
     const field = buildField({ id: 'note', isRequired: true });
     field.meta.submission = { newValue: { value: 'stale' }, voidedValue: null };

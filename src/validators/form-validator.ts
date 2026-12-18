@@ -1,11 +1,27 @@
+import { translateFrom } from '@openmrs/esm-framework';
 import { type FormFieldValidator, type FormField } from '../types';
+import { formEngineAppName } from '../globals';
 export const fieldRequiredErrCode = 'field.required';
 export const fieldOutOfBoundErrCode = 'field.outOfBound';
+export const fieldUnselectedTextErrCode = 'field.unselectedText';
 
 export const FieldValidator: FormFieldValidator = {
   validate: (field: FormField, value: any) => {
     if (field.meta?.submission?.unspecified) {
       return [];
+    }
+    // A `ui-select-extended` input only keeps an item selected from its list. Text typed without
+    // selecting one is never saved, so it fails the field rather than being silently discarded.
+    if (!isEmpty(field.meta?.unselectedText)) {
+      return addError(
+        fieldUnselectedTextErrCode,
+        translateFrom(
+          formEngineAppName,
+          'unselectedTextNotSaved',
+          '"{{- text}}" will not be saved. Select an item from the list or clear the field.',
+          { text: field.meta.unselectedText.trim() },
+        ),
+      );
     }
     if (isEmpty(value) && field.isRequired) {
       if (typeof field.required === 'object' && field.required.type === 'conditionalRequired' && field.isRequired) {

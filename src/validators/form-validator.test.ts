@@ -1,7 +1,7 @@
 import { type FormField } from '../types';
 import { vi, describe, it, expect, test } from 'vitest';
+import { translateFrom } from '@openmrs/esm-framework';
 import { FieldValidator } from './form-validator';
-
 
 describe('FieldValidator - validate', () => {
   const numberInputField: FormField = {
@@ -106,7 +106,7 @@ describe('FieldValidator - validate', () => {
     const validationErrors = FieldValidator.validate(
       textInputFieldWithoutValidation,
       'super text super text super text',
-      null
+      null,
     );
 
     expect(validationErrors).toEqual([]);
@@ -185,5 +185,46 @@ describe('FieldValidator - validate', () => {
         resultType: 'error',
       },
     ]);
+  });
+});
+
+describe('FieldValidator - text typed into a ui-select-extended input without selecting an item', () => {
+  const diagnosisField = (meta: FormField['meta'], isRequired = false): FormField => ({
+    label: 'Diagnosis',
+    type: 'diagnosis',
+    questionOptions: { rendering: 'ui-select-extended', isSearchable: true },
+    meta,
+    isRequired,
+    id: 'diagnosis',
+  });
+
+  it('fails the field and names the text', () => {
+    const results = FieldValidator.validate(diagnosisField({ unselectedText: ' Conjunctivitis ' }), null);
+
+    // the framework's `translateFrom` mock returns the key
+    expect(results).toEqual([
+      { resultType: 'error', errCode: 'field.unselectedText', message: 'unselectedTextNotSaved' },
+    ]);
+    expect(translateFrom).toHaveBeenCalledWith(
+      '@openmrs/esm-form-engine-app',
+      'unselectedTextNotSaved',
+      '"{{- text}}" will not be saved. Select an item from the list or clear the field.',
+      { text: 'Conjunctivitis' },
+    );
+  });
+
+  it('reports the text rather than "mandatory" on a required field', () => {
+    const [result] = FieldValidator.validate(diagnosisField({ unselectedText: 'Conjunctivitis' }, true), null);
+    expect(result.errCode).toBe('field.unselectedText');
+  });
+
+  it('fails even when an item was selected before the text was typed', () => {
+    const [result] = FieldValidator.validate(diagnosisField({ unselectedText: 'Conj' }), 'malaria-uuid');
+    expect(result.errCode).toBe('field.unselectedText');
+  });
+
+  it('passes once the text is cleared', () => {
+    expect(FieldValidator.validate(diagnosisField({ unselectedText: undefined }), 'malaria-uuid')).toEqual([]);
+    expect(FieldValidator.validate(diagnosisField({ unselectedText: '   ' }), null)).toEqual([]);
   });
 });
