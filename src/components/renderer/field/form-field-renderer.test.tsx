@@ -43,6 +43,20 @@ describe('field change processing', () => {
     expect(input).toHaveValue('calculated');
   });
 
+  it('validates a typed value with the visit in the expression context', async () => {
+    const field = buildField({ id: 'remarks' });
+    const { getContext } = renderWithFormContext(<FormFieldRenderer fieldId={field.id} valueAdapter={ObsAdapter} />, {
+      fields: [field],
+      initialValues: { remarks: '' },
+    });
+    const input = await screen.findByRole('textbox');
+    const spies = observeChanges();
+    await userEvent.setup().type(input, 'a');
+    const { visit, patient, sessionMode } = getContext();
+    expect(visit).toBeTruthy();
+    expect(spies.validate.mock.calls[0][3].expressionContext).toEqual({ patient, visit, mode: sessionMode });
+  });
+
   it('processes checkbox array values once even when react-hook-form clones them', async () => {
     const field = buildField({
       id: 'answers',

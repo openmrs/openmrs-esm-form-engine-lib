@@ -1,3 +1,4 @@
+import { type Visit } from '@openmrs/esm-framework';
 import { codedTypes } from '../../../constants';
 import { type FormContextProps } from '../../../provider/form-provider';
 import { type FormFieldValidator, type SessionMode, type ValidationResult, type FormField } from '../../../types';
@@ -78,7 +79,7 @@ function evaluateFieldDependents(field: FormField, values: any, context: FormCon
             const { errors, warnings } = validateFieldValue(dependent, result, context.formFieldValidators, {
               formFields,
               values,
-              expressionContext: { patient, mode: sessionMode },
+              expressionContext: { patient, visit, mode: sessionMode },
             });
             if (!dependent.meta.submission) {
               dependent.meta.submission = {};
@@ -156,7 +157,7 @@ function evaluateFieldDependents(field: FormField, values: any, context: FormCon
           dependent.meta.submission?.newValue,
           {
             ...fieldValidatorConfig,
-            expressionContext: { patient, mode: sessionMode },
+            expressionContext: { patient, visit, mode: sessionMode },
             values,
             formFields,
           },
@@ -276,6 +277,7 @@ export interface ValidatorConfig {
   values: Record<string, any>;
   expressionContext: {
     patient: fhir.Patient;
+    visit?: Visit;
     mode: SessionMode;
   };
 }

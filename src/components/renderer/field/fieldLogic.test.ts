@@ -119,6 +119,28 @@ describe('handleFieldLogic', () => {
     expect(repeatedOrder.isHidden).toBe(true);
   });
 
+  it('should hand the visit to the validators of a dependent field', () => {
+    const visit = { uuid: 'visit-uuid', startDatetime: '2026-01-01T10:00:00.000Z' };
+    const validate = vi.fn().mockReturnValue([]);
+    mockContext.visit = visit as FormContextProps['visit'];
+    mockContext.formFieldValidators = { conditionalAnswered: { validate } };
+    mockFieldCoded.fieldDependents = new Set(['dependentField']);
+    mockContext.formFields = [
+      {
+        id: 'dependentField',
+        type: 'obs',
+        questionOptions: {},
+        validators: [{ type: 'conditionalAnswered', referenceQuestionId: 'testField', referenceQuestionAnswers: [] }],
+        meta: {},
+      } as unknown as FormField,
+    ];
+
+    handleFieldLogic(mockFieldCoded, mockContext);
+
+    expect(validate).toHaveBeenCalledTimes(1);
+    expect(validate.mock.calls[0][2].expressionContext).toEqual({ patient: {}, visit, mode: 'edit' });
+  });
+
   it('should skip dependents that are no longer in the form fields', () => {
     (evaluateExpression as Mock).mockReturnValue(true);
     const repeatedOrder = {
