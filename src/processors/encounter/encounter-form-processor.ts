@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react';
-import { type OpenmrsResource, showSnackbar, translateFrom } from '@openmrs/esm-framework';
+import {
+  formatDatetime,
+  type OpenmrsResource,
+  parseDate,
+  showSnackbar,
+  translateFrom,
+  type Visit,
+} from '@openmrs/esm-framework';
 import {
   getMutableSessionProps,
   hydrateRepeatField,
@@ -25,8 +32,8 @@ import { evaluateAsyncExpression, type FormNode } from '../../utils/expression-r
 import { extractErrorMessagesFromResponse } from '../../utils/error-utils';
 import { extractObsValueAndDisplay } from '../../utils/form-helper';
 import { FormProcessor, type FormProcessorContextSetters } from '../form-processor';
-import { getPreviousEncounter, saveEncounter } from '../../api';
-import { hasRendering } from '../../utils/common-utils';
+import { getPreviousEncounter, getVisitDates, saveEncounter } from '../../api';
+import { getDateWithinVisitWindow, hasRendering } from '../../utils/common-utils';
 import { isEmpty } from '../../validators/form-validator';
 import { formEngineAppName } from '../../globals';
 import { type FormContextProps } from '../../provider/form-provider';
@@ -35,6 +42,56 @@ import { useEncounterRole } from '../../hooks/useEncounterRole';
 import { usePatientPrograms } from '../../hooks/usePatientPrograms';
 import { type TOptions } from 'i18next';
 
+type TranslateFunction = (key: string, defaultValue: string, options?: Omit<TOptions, 'ns' | 'defaultValue'>) => string;
+
+// Visits found ended while a form was open in them, which the user has already been told about
+const visitsFoundEnded = new Map<string, Visit>();
+
+/**
+ * A new encounter is saved in the visit the form was opened in, with no encounter datetime while
+ * that visit is active, so the server dates it "now". If the visit has been ended since the form
+ * was opened, the server rejects that encounter as outside the visit's dates.
+ *
+ * So the visit's dates are read again before a new encounter is saved. The first time the visit is
+ * found ended, the submission is rejected with a warning and the form stays open. On the next
+ * submission the encounter is saved in the ended visit, dated within it, like any encounter
+ * entered against a stopped visit. If the visit cannot be read, the submission goes ahead unchanged.
+ */
+async function withCurrentVisitDates(
+  context: FormContextProps,
+  abortController: AbortController,
+  t: TranslateFunction,
+): Promise<FormContextProps> {
+  const { visit, domainObjectValue } = context;
+  if (domainObjectValue || !visit?.uuid || visit.stopDatetime) {
+    return context;
+  }
+  let endedVisit = visitsFoundEnded.get(visit.uuid);
+  if (!endedVisit) {
+    try {
+      const visitDates = await getVisitDates(visit.uuid, abortController);
+      if (!visitDates?.stopDatetime) {
+        return context;
+      }
+      endedVisit = { ...visit, ...visitDates } as Visit;
+    } catch (error) {
+      console.error('Error checking whether the visit is still active', error);
+      return context;
+    }
+    visitsFoundEnded.set(visit.uuid, endedVisit);
+    return Promise.reject({
+      title: t('visitHasEnded', 'This visit has ended'),
+      subtitle: t(
+        'visitEndedSaveAgainToSaveInIt',
+        'The visit was ended on {{- stopDatetime}}. Your entries have been kept. Save again to record this form in that visit.',
+        { stopDatetime: formatDatetime(parseDate(endedVisit.stopDatetime)) },
+      ),
+      kind: 'warning',
+      isLowContrast: false,
+    });
+  }
+  return { ...context, visit: endedVisit, sessionDate: getDateWithinVisitWindow(context.sessionDate, endedVisit) };
+}
 
 function useCustomHooks(context: Partial<FormProcessorContextProps>) {
   const [isLoading, setIsLoading] = useState(true);
@@ -118,10 +175,11 @@ export class EncounterFormProcessor extends FormProcessor {
     return schema;
   }
 
-  async processSubmission(context: FormContextProps, abortController: AbortController) {
-    const { encounterRole, encounterProvider, encounterDate, encounterLocation } = getMutableSessionProps(context);
-    const t = (key: string, defaultValue: string, options?: Omit<TOptions, 'ns' | 'defaultValue'>) =>
+  async processSubmission(formContext: FormContextProps, abortController: AbortController) {
+    const t: TranslateFunction = (key, defaultValue, options) =>
       translateFrom(formEngineAppName, key, defaultValue, options);
+    const context = await withCurrentVisitDates(formContext, abortController, t);
+    const { encounterRole, encounterProvider, encounterDate, encounterLocation } = getMutableSessionProps(context);
     const patientIdentifiers = preparePatientIdentifiers(context.formFields, encounterLocation);
     const encounter = prepareEncounter(context, encounterDate, encounterRole, encounterProvider, encounterLocation);
 
