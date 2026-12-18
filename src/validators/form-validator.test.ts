@@ -187,3 +187,57 @@ describe('FieldValidator - validate', () => {
     ]);
   });
 });
+
+describe("FieldValidator - the concept's absolute limits", () => {
+  const temperatureField = (
+    concept: { hiAbsolute?: number | null; lowAbsolute?: number | null },
+    limits: { min?: string; max?: string } = {},
+  ): FormField => ({
+    label: 'Temperature (C)',
+    type: 'obs',
+    questionOptions: { rendering: 'number', concept: 'temperature-concept-uuid', ...limits },
+    meta: { concept: { uuid: 'temperature-concept-uuid', display: 'Temperature (C)', ...concept } },
+    id: 'temperature',
+  });
+  const messageFor = (field: FormField, value: number) => FieldValidator.validate(field, value)[0]?.message;
+
+  it('should fail for a number above hiAbsolute when the form sets no max', () => {
+    expect(FieldValidator.validate(temperatureField({ hiAbsolute: 47, lowAbsolute: 25 }), 47.5)).toEqual([
+      { errCode: 'field.outOfBound', message: 'Value must be lower than 47', resultType: 'error' },
+    ]);
+  });
+
+  it('should fail for a number below lowAbsolute when the form sets no min', () => {
+    expect(FieldValidator.validate(temperatureField({ hiAbsolute: 47, lowAbsolute: 25 }), 24.9)).toEqual([
+      { errCode: 'field.outOfBound', message: 'Value must be greater than 25', resultType: 'error' },
+    ]);
+  });
+
+  it('should accept the limits themselves, as the server does', () => {
+    expect(FieldValidator.validate(temperatureField({ hiAbsolute: 47, lowAbsolute: 25 }), 47)).toEqual([]);
+    expect(FieldValidator.validate(temperatureField({ hiAbsolute: 47, lowAbsolute: 25 }), 25)).toEqual([]);
+  });
+
+  it("should apply the form's limits when they are stricter than the concept's", () => {
+    const field = temperatureField({ hiAbsolute: 47, lowAbsolute: 25 }, { min: '30', max: '43' });
+    expect(messageFor(field, 44)).toBe('Value must be lower than 43');
+    expect(messageFor(field, 29)).toBe('Value must be greater than 30');
+  });
+
+  it("should apply the concept's limits when they are stricter than the form's", () => {
+    const field = temperatureField({ hiAbsolute: 47, lowAbsolute: 25 }, { min: '0', max: '100' });
+    expect(messageFor(field, 50)).toBe('Value must be lower than 47');
+    expect(messageFor(field, 10)).toBe('Value must be greater than 25');
+  });
+
+  it('should apply a single absolute limit when the concept has only one', () => {
+    const field = temperatureField({ hiAbsolute: 47, lowAbsolute: null });
+    expect(messageFor(field, 48)).toBe('Value must be lower than 47');
+    expect(FieldValidator.validate(field, -1000)).toEqual([]);
+  });
+
+  it('should add no limit for a concept without absolute limits', () => {
+    expect(FieldValidator.validate(temperatureField({ hiAbsolute: null, lowAbsolute: null }), 1000)).toEqual([]);
+    expect(FieldValidator.validate(temperatureField({}), -5)).toEqual([]);
+  });
+});
