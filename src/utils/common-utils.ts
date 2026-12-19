@@ -89,6 +89,30 @@ export function getDateWithinVisitWindow(date: Date, visit?: Visit): Date {
   return date;
 }
 
+function isSameLocalDay(a: Date, b: Date): boolean {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+
+/**
+ * Brings an encounter date chosen in the form into the visit's window when it only
+ * misses it on the day the visit started or stopped: a date before the start on the
+ * visit's first day (a date-only picker gives 00:00) becomes the start, and a date
+ * after the stop on the day the visit stopped becomes the stop. The backend rejects
+ * encounters dated outside the visit window but accepts the bounds themselves.
+ * A date on any other day is returned unchanged, so the backend still reports it.
+ */
+export function getEncounterDateWithinVisit(date: Date, visit?: Visit): Date {
+  const visitStart = visit?.startDatetime ? new Date(visit.startDatetime) : null;
+  const visitStop = visit?.stopDatetime ? new Date(visit.stopDatetime) : null;
+  if (visitStart && date < visitStart && isSameLocalDay(date, visitStart)) {
+    return visitStart;
+  }
+  if (visitStop && date > visitStop && isSameLocalDay(date, visitStop)) {
+    return visitStop;
+  }
+  return date;
+}
+
 export function formatDateAsDisplayString(field: FormField, date: Date) {
   const options: Partial<FormatDateOptions> = { noToday: true };
   if (field.datePickerFormat === 'calendar') {
