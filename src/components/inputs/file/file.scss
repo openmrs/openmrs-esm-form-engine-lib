@@ -9,6 +9,7 @@
 .thumbnailGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, 7rem);
+  grid-auto-rows: minmax(7rem, auto);
   gap: layout.$spacing-05;
   margin-top: layout.$spacing-05;
 }
