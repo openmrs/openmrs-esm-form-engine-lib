@@ -160,6 +160,35 @@ describe('validateForm', () => {
     expect(validateForm(passing)).toBe(true);
   });
 
+  it('hands each validator the visit', () => {
+    const byVisitType = buildField({
+      id: 'visitGated',
+      validators: [{ type: 'js_expression', failsWhenExpression: "visitTypeUuid === 'inpatient-visit-type'" }],
+    });
+    const byVisitStart = buildField({
+      id: 'procedureTime',
+      validators: [{ type: 'js_expression', failsWhenExpression: 'new Date(myValue) < new Date(visit.startDatetime)' }],
+    });
+    const values = { visitGated: 'x', procedureTime: '2026-01-01T09:00:00.000Z' };
+
+    const failing = buildContext([byVisitType, byVisitStart], values);
+    failing.visit = {
+      ...failing.visit,
+      startDatetime: '2026-01-01T10:00:00.000Z',
+      visitType: { uuid: 'inpatient-visit-type', display: 'Inpatient' },
+    };
+    expect(validateForm(failing)).toBe(false);
+    expect(failing.addInvalidField).toHaveBeenCalledTimes(2);
+
+    const passing = buildContext([byVisitType, byVisitStart], values);
+    passing.visit = {
+      ...passing.visit,
+      startDatetime: '2026-01-01T08:00:00.000Z',
+      visitType: { uuid: 'outpatient-visit-type', display: 'Outpatient' },
+    };
+    expect(validateForm(passing)).toBe(true);
+  });
+
   it('does not run react-hook-form validation', () => {
     // `trigger` is destructured out of `methods` and then never used: this path
     // validates entirely through the engine's own validator registry
