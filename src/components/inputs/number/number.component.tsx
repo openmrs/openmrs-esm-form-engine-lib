@@ -29,6 +29,11 @@ const NumberField: React.FC<FormFieldInputProps> = ({ field, value, errors, warn
 
   const handleChange = useCallback(
     (event, { value }) => {
+      // An undefined value would bring back the field's default value, so a cleared field is stored as null
+      if (value === '') {
+        setFieldValue(null);
+        return;
+      }
       const parsedValue = getNumericValue(value);
       setFieldValue(isNaN(parsedValue) ? undefined : parsedValue);
     },
