@@ -1,4 +1,4 @@
-import { openmrsFetch, restBaseUrl, type OpenmrsResource } from '@openmrs/esm-framework';
+import { openmrsFetch, openmrsFetchAll, restBaseUrl, type OpenmrsResource } from '@openmrs/esm-framework';
 import { BaseOpenMRSDataSource } from './data-source';
 
 export class ProviderDataSource extends BaseOpenMRSDataSource {
@@ -9,7 +9,7 @@ export class ProviderDataSource extends BaseOpenMRSDataSource {
   async fetchData(searchTerm: string, config?: Record<string, any>): Promise<any[]> {
     const rep = 'v=custom:(uuid,display)';
     const url = `${restBaseUrl}/provider?${rep}`;
-    const { data } = await openmrsFetch(searchTerm ? `${url}&q=${searchTerm}` : url);
+    const { data } = await openmrsFetchAll(searchTerm ? `${url}&q=${searchTerm}` : url);
     return data?.results;
   }
 

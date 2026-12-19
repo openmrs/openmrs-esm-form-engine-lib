@@ -4,10 +4,17 @@ import { ProviderDataSource } from './provider-datasource';
 
 const mockOpenmrsFetch = vi.mocked(openmrsFetch);
 
+const providers = (from: number, count: number) =>
+  Array.from({ length: count }, (_, i) => ({ uuid: `uuid-${from + i}`, display: `Provider ${from + i}` }));
+
+const backendNextUri = 'https://backend:8443/openmrs/ws/rest/v1/provider?v=custom:(uuid,display)&startIndex=50';
+const proxiedNextUri = `${window.location.protocol}//${window.location.host}/openmrs/ws/rest/v1/provider?v=custom:(uuid,display)&startIndex=50`;
+
 describe('ProviderDataSource', () => {
   let ds: ProviderDataSource;
 
   beforeEach(() => {
+    mockOpenmrsFetch.mockReset();
     ds = new ProviderDataSource();
   });
 
@@ -25,6 +32,21 @@ describe('ProviderDataSource', () => {
   });
 
   describe('fetchData', () => {
+    it('returns every provider when the server pages the results', async () => {
+      mockOpenmrsFetch
+        .mockResolvedValueOnce({
+          data: { results: providers(0, 50), links: [{ rel: 'next', uri: backendNextUri }] },
+        } as any)
+        .mockResolvedValueOnce({ data: { results: providers(50, 4), links: [{ rel: 'prev', uri: '' }] } } as any);
+
+      const result = await ds.fetchData(null);
+
+      expect(result).toEqual(providers(0, 54));
+      expect(mockOpenmrsFetch).toHaveBeenCalledTimes(2);
+      expect(mockOpenmrsFetch).toHaveBeenNthCalledWith(1, `${restBaseUrl}/provider?v=custom:(uuid,display)`);
+      expect(mockOpenmrsFetch).toHaveBeenNthCalledWith(2, proxiedNextUri);
+    });
+
     it('fetches all providers when no search term is given', async () => {
       const mockProviders = [
         { uuid: 'uuid-1', display: 'Provider 1' },
