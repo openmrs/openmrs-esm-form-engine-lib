@@ -21,8 +21,10 @@ export const FieldValidator: FormFieldValidator = {
       return textInputLengthValidator(minLength, maxLength, value?.length) ?? [];
     }
     if (field.questionOptions.rendering === 'number') {
-      const min = Number(field.questionOptions.min);
-      const max = Number(field.questionOptions.max);
+      // The server rejects a value outside the concept's absolute limits, so they bound the field
+      // as well. The stricter of the form's limit and the concept's applies.
+      const min = stricterLimit(field.questionOptions.min, field.meta?.concept?.lowAbsolute, Math.max);
+      const max = stricterLimit(field.questionOptions.max, field.meta?.concept?.hiAbsolute, Math.min);
       const disallowDecimals = field.questionOptions.disallowDecimals || field.meta?.concept?.allowDecimal;
       if (isEmpty(value)) return [];
       if (disallowDecimals && !Number.isInteger(value)) {
@@ -35,6 +37,17 @@ export const FieldValidator: FormFieldValidator = {
     return [];
   },
 };
+
+/**
+ * Returns the stricter of the limit set in the form schema and the concept's absolute limit, or NaN
+ * when neither is set. `pick` is `Math.min` for a maximum and `Math.max` for a minimum.
+ */
+function stricterLimit(formLimit: unknown, conceptLimit: unknown, pick: (a: number, b: number) => number): number {
+  const limits = [Number(formLimit), typeof conceptLimit === 'number' ? conceptLimit : NaN].filter(
+    (limit) => !Number.isNaN(limit),
+  );
+  return limits.length ? limits.reduce((a, b) => pick(a, b)) : NaN;
+}
 
 export function numberInputRangeValidator(min: number, max: number, inputValue: number) {
   if (!Number.isNaN(min) && inputValue < min) {
