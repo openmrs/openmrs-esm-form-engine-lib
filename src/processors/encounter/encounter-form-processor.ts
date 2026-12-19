@@ -66,6 +66,7 @@ const emptyValues = {
   checkbox: [],
   toggle: false,
   text: '',
+  'predefined-annotation': [],
 };
 
 const contextInitializableTypes = [
