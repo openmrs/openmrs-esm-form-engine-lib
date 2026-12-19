@@ -77,6 +77,10 @@ const DateField: React.FC<FormFieldInputProps> = ({ field, value: dateValue, err
     [field.datePickerFormat, field.label, t],
   );
 
+  // Next to a date picker, the time input needs its own id (the date picker already uses the field id) and
+  // leaves the field's error and warning to the date picker, so they are shown once.
+  const isTimeOnly = field.datePickerFormat === 'timer';
+
   return sessionMode == 'view' || sessionMode == 'embedded-view' || isTrue(field.readonly) ? (
     <FieldValueView
       label={t(field.label)}
@@ -115,24 +119,18 @@ const DateField: React.FC<FormFieldInputProps> = ({ field, value: dateValue, err
             <Layer>
               <TimePicker
                 className={classNames(styles.boldedLabel, styles.timeInput)}
-                id={field.id}
+                id={isTimeOnly ? field.id : `${field.id}-time`}
                 labelText={timePickerLabel}
                 placeholder="HH:MM"
                 pattern="(1[012]|[1-9]):[0-5][0-9]$"
                 type="time"
                 disabled={field.datePickerFormat === 'timer' ? field.isDisabled : !dateValue ? true : false}
-                invalid={errors.length > 0}
+                invalid={isTimeOnly && errors.length > 0}
                 invalidText={errors[0]?.message}
                 readOnly={isTrue(field.readonly)}
-                warning={warnings.length > 0}
+                warning={isTimeOnly && warnings.length > 0}
                 warningText={warnings[0]?.message}
-                value={
-                  time
-                    ? time
-                    : dateValue instanceof Date
-                    ? dateValue.toLocaleDateString(window.navigator.language)
-                    : dateValue
-                }
+                value={time}
                 onChange={onTimeChange}
               />
             </Layer>
