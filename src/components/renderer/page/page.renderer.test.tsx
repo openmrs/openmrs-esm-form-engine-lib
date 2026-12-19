@@ -1,6 +1,7 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { type FetchResponse, openmrsFetch, usePatient, useSession } from '@openmrs/esm-framework';
 import { mockPatient, mockSessionDataResponse, mockVisit } from '__mocks__';
 import { buildField, buildFormSchema, derivePageId } from '../../../test-support';
@@ -167,5 +168,102 @@ describe('PageRenderer', () => {
       window.dispatchEvent(new CustomEvent('openmrs:form-collapse-toggle', { detail: { value: false } }));
     });
     await expectActivePage('History');
+  });
+});
+
+describe('PageRenderer sections', () => {
+  beforeEach(() => {
+    vi.mocked(useSession).mockReturnValue(mockSessionDataResponse.data);
+    vi.mocked(openmrsFetch).mockResolvedValue({ data: { results: [] } } as unknown as FetchResponse);
+    vi.mocked(usePatient).mockReturnValue({
+      isLoading: false,
+      patient: mockPatient,
+      patientUuid: mockPatient.id,
+      error: null,
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  async function renderFormWithSections(isSecondSectionExpanded?: string | boolean) {
+    const pageId = derivePageId('Vitals', 0);
+    const formJson = buildFormSchema({
+      pages: [
+        {
+          label: 'Vitals',
+          id: pageId,
+          sections: [
+            {
+              label: 'First section',
+              isExpanded: 'true',
+              questions: [buildField({ id: 'first-field', meta: { pageId } })],
+            },
+            {
+              label: 'Second section',
+              isExpanded: isSecondSectionExpanded as string,
+              questions: [buildField({ id: 'second-field', meta: { pageId } })],
+            },
+          ],
+        },
+      ],
+    });
+
+    await act(async () => {
+      render(<FormEngine formJson={formJson} patientUUID={mockPatient.id} visit={mockVisit} />);
+    });
+    await screen.findByRole('button', { name: 'Second section' });
+  }
+
+  const isSectionOpen = (label: string) =>
+    screen.getByRole('button', { name: label }).getAttribute('aria-expanded') === 'true';
+
+  const toggleFormCollapse = (isFormExpanded: boolean) =>
+    act(() => {
+      window.dispatchEvent(new CustomEvent('openmrs:form-collapse-toggle', { detail: { value: isFormExpanded } }));
+    });
+
+  it.each([
+    ['the string "false"', 'false'],
+    ['the boolean false', false],
+  ])('collapses a section whose isExpanded is %s when the form opens', async (_, isExpanded) => {
+    await renderFormWithSections(isExpanded);
+
+    expect(isSectionOpen('First section')).toBe(true);
+    expect(isSectionOpen('Second section')).toBe(false);
+  });
+
+  it.each([
+    ['is not set', undefined],
+    ['is "true"', 'true'],
+  ])('opens a section whose isExpanded %s', async (_, isExpanded) => {
+    await renderFormWithSections(isExpanded);
+
+    expect(isSectionOpen('First section')).toBe(true);
+    expect(isSectionOpen('Second section')).toBe(true);
+  });
+
+  it('opens a collapsed section when its title is clicked', async () => {
+    const user = userEvent.setup();
+    await renderFormWithSections('false');
+
+    await user.click(screen.getByRole('button', { name: 'Second section' }));
+
+    expect(isSectionOpen('Second section')).toBe(true);
+  });
+
+  it('collapses and expands every section with the form-level toggle', async () => {
+    const user = userEvent.setup();
+    await renderFormWithSections('false');
+    await user.click(screen.getByRole('button', { name: 'Second section' }));
+
+    toggleFormCollapse(false);
+    expect(isSectionOpen('First section')).toBe(false);
+    expect(isSectionOpen('Second section')).toBe(false);
+
+    toggleFormCollapse(true);
+    expect(isSectionOpen('First section')).toBe(true);
+    expect(isSectionOpen('Second section')).toBe(true);
   });
 });
