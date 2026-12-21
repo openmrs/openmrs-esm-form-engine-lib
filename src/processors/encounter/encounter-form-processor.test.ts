@@ -3,6 +3,7 @@ import { vi, describe, it, expect, test, beforeEach, afterEach, type Mock, type 
 import { showSnackbar } from '@openmrs/esm-framework';
 import {
   createAttachment,
+  getVisitDates,
   saveEncounter,
   savePatientIdentifier,
   savePersonAttribute,
@@ -586,6 +587,111 @@ describe('EncounterFormProcessor', () => {
         await expect(submit(buildSubmissionContext())).rejects.toMatchObject({ title: 'errorSavingEncounter' });
         expect(consoleError).toHaveBeenCalledWith('Error saving encounter', expect.any(TypeError));
       });
+    });
+  });
+
+  describe('processSubmission when the visit was ended while the form was open', () => {
+    const startDatetime = '2026-03-10T08:00:00.000+0000';
+    const stopDatetime = '2026-03-10T23:59:59.000+0000';
+    const activeVisit = (uuid: string) => ({ ...mockVisit, uuid, startDatetime, stopDatetime: null } as never);
+    let consoleError: MockInstance;
+
+    beforeEach(() => {
+      vi.mocked(saveEncounter)
+        .mockReset()
+        .mockResolvedValue(savedEncounterResponse() as never);
+      vi.mocked(getVisitDates).mockReset();
+      consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      consoleError.mockRestore();
+    });
+
+    it('rejects with a warning without saving, then saves the encounter in the ended visit, dated within it', async () => {
+      const visitUuid = 'ended-while-open-visit-uuid';
+      vi.mocked(getVisitDates).mockResolvedValue({ uuid: visitUuid, startDatetime, stopDatetime });
+      const context = buildSubmissionContext({
+        formFields: [identifierField()],
+        visit: activeVisit(visitUuid),
+        sessionDate: new Date('2026-03-11T00:10:00.000+0000'),
+      });
+
+      await expect(submit(context)).rejects.toEqual(
+        expect.objectContaining({ title: 'visitHasEnded', subtitle: 'visitEndedSaveAgainToSaveInIt', kind: 'warning' }),
+      );
+      expect(savePatientIdentifier).not.toHaveBeenCalled();
+      expect(saveEncounter).not.toHaveBeenCalled();
+
+      await submit(context);
+
+      expect(getVisitDates).toHaveBeenCalledTimes(1);
+      expect(saveEncounter).toHaveBeenCalledTimes(1);
+      const [, payload] = vi.mocked(saveEncounter).mock.calls[0];
+      expect(payload.visit).toBe(visitUuid);
+      const encounterTime = new Date(payload.encounterDatetime).getTime();
+      expect(encounterTime).toBeGreaterThanOrEqual(new Date(startDatetime).getTime());
+      expect(encounterTime).toBeLessThanOrEqual(new Date(stopDatetime).getTime());
+    });
+
+    it('leaves the encounter datetime to the server while the visit is still active', async () => {
+      const visitUuid = 'still-active-visit-uuid';
+      vi.mocked(getVisitDates).mockResolvedValue({ uuid: visitUuid, startDatetime, stopDatetime: null });
+
+      await submit(buildSubmissionContext({ visit: activeVisit(visitUuid) }));
+
+      expect(getVisitDates).toHaveBeenCalledWith(visitUuid, expect.any(AbortController));
+      expect(saveEncounter).toHaveBeenCalledTimes(1);
+      const [, payload] = vi.mocked(saveEncounter).mock.calls[0];
+      expect(payload.visit).toBe(visitUuid);
+      expect(payload.encounterDatetime).toBeUndefined();
+    });
+
+    it('saves as before when the visit cannot be read', async () => {
+      vi.mocked(getVisitDates).mockRejectedValue(new Error('network down'));
+
+      await submit(buildSubmissionContext({ visit: activeVisit('unreadable-visit-uuid') }));
+
+      expect(saveEncounter).toHaveBeenCalledTimes(1);
+      const [, payload] = vi.mocked(saveEncounter).mock.calls[0];
+      expect(payload.encounterDatetime).toBeUndefined();
+    });
+
+    it('saves nothing when the submission is cancelled while the visit is being read', async () => {
+      const abortController = new AbortController();
+      const abortError = new DOMException('The operation was aborted', 'AbortError');
+      vi.mocked(getVisitDates).mockImplementation(async () => {
+        abortController.abort();
+        throw abortError;
+      });
+      const context = buildSubmissionContext({ visit: activeVisit('cancelled-submission-visit-uuid') });
+
+      await expect(context.processor.processSubmission(context, abortController)).rejects.toBe(abortError);
+
+      expect(saveEncounter).not.toHaveBeenCalled();
+    });
+
+    it('does not read the visit again when it was already stopped as the form opened', async () => {
+      await submit(buildSubmissionContext({ visit: { ...mockVisit, uuid: 'past-visit-uuid' } as never }));
+
+      expect(getVisitDates).not.toHaveBeenCalled();
+      expect(saveEncounter).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not read the visit when editing an encounter', async () => {
+      const context = buildSubmissionContext({
+        visit: activeVisit('edited-encounter-visit-uuid'),
+        domainObjectValue: {
+          uuid: 'existing-encounter-uuid',
+          encounterDatetime: startDatetime,
+          encounterProviders: [],
+        } as never,
+      });
+
+      await submit(context);
+
+      expect(getVisitDates).not.toHaveBeenCalled();
+      expect(saveEncounter).toHaveBeenCalledTimes(1);
     });
   });
 
