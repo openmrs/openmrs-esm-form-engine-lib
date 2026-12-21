@@ -657,6 +657,20 @@ describe('EncounterFormProcessor', () => {
       expect(payload.encounterDatetime).toBeUndefined();
     });
 
+    it('saves nothing when the submission is cancelled while the visit is being read', async () => {
+      const abortController = new AbortController();
+      const abortError = new DOMException('The operation was aborted', 'AbortError');
+      vi.mocked(getVisitDates).mockImplementation(async () => {
+        abortController.abort();
+        throw abortError;
+      });
+      const context = buildSubmissionContext({ visit: activeVisit('cancelled-submission-visit-uuid') });
+
+      await expect(context.processor.processSubmission(context, abortController)).rejects.toBe(abortError);
+
+      expect(saveEncounter).not.toHaveBeenCalled();
+    });
+
     it('does not read the visit again when it was already stopped as the form opened', async () => {
       await submit(buildSubmissionContext({ visit: { ...mockVisit, uuid: 'past-visit-uuid' } as never }));
 

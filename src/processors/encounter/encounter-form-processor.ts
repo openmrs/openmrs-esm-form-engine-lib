@@ -75,6 +75,10 @@ async function withCurrentVisitDates(
       }
       endedVisit = { ...visit, ...visitDates } as Visit;
     } catch (error) {
+      if (abortController?.signal?.aborted) {
+        // The submission was cancelled while the visit was being read, so nothing must be saved
+        throw error;
+      }
       console.error('Error checking whether the visit is still active', error);
       return context;
     }
