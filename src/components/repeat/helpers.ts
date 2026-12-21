@@ -25,6 +25,8 @@ export function cloneRepeatField(srcField: FormField, value: OpenmrsResource, id
     };
     childField.fieldDependents = new Set();
     clearSubmission(childField);
+    // Text left unselected in the source row's search list belongs to that row only
+    delete childField.meta.unselectedText;
 
     // cleanup expressions
 

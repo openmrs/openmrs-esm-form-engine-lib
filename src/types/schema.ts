@@ -131,6 +131,11 @@ export interface QuestionMetaProps {
   };
   groupId?: string;
   pageId?: string;
+  /**
+   * Text typed into a `ui-select-extended` input without selecting an item from its list.
+   * The field is invalid while this is set.
+   */
+  unselectedText?: string;
   [anythingElse: string]: any;
 }
 
