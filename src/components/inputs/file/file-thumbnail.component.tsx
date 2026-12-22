@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
 import styles from './file-thumbnail.scss';
-import { Close, DocumentPdf, DocumentUnknown } from '@carbon/react/icons';
+import { TrashCan, DocumentPdf, DocumentUnknown } from '@carbon/react/icons';
 import { Button } from '@carbon/react';
+import { useTranslation } from 'react-i18next';
 
 interface FileThumbnailProps {
   src: string;
@@ -13,6 +14,7 @@ interface FileThumbnailProps {
 type ThumbnailProps = Omit<FileThumbnailProps, 'bytesContentFamily' | 'removeFileCb'>;
 
 export function FileThumbnail({ bytesContentFamily, removeFileCb, ...thumbnailProps }: FileThumbnailProps) {
+  const { t } = useTranslation();
   const Thumbnail = useMemo(() => {
     switch (bytesContentFamily) {
       case 'image':
@@ -27,8 +29,8 @@ export function FileThumbnail({ bytesContentFamily, removeFileCb, ...thumbnailPr
   return (
     <div className={styles.thumbnail}>
       <Thumbnail {...thumbnailProps} />
-      <Button kind="ghost" className={styles.removeButton} onClick={removeFileCb}>
-        <Close size={16} className={styles.closeIcon} />
+      <Button kind="ghost" className={styles.removeButton} onClick={removeFileCb} aria-label={t('remove', 'Remove')}>
+        <TrashCan size={16} className={styles.removeIcon} />
       </Button>
     </div>
   );
