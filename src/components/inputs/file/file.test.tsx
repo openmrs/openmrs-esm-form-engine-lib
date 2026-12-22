@@ -24,7 +24,7 @@ const savedFile = (uuid: string, fileName: string) =>
   ({ uuid, fileName, fileType: 'image', base64Content: `/${uuid}/bytes` } as unknown as Attachment);
 
 // The remove buttons are the only icon-only buttons (the "Add file" button has text).
-const getRemoveButtons = () => screen.getAllByRole('button', { name: 'Remove file' });
+const getRemoveButtons = () => screen.getAllByRole('button', { name: 'Remove' });
 
 const FileInput = File as React.ComponentType<any>;
 

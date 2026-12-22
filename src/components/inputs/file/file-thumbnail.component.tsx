@@ -29,11 +29,7 @@ export function FileThumbnail({ bytesContentFamily, removeFileCb, ...thumbnailPr
   return (
     <div className={styles.thumbnail}>
       <Thumbnail {...thumbnailProps} />
-      <Button
-        kind="ghost"
-        className={styles.removeButton}
-        onClick={removeFileCb}
-        aria-label={t('removeFile', 'Remove file')}>
+      <Button kind="ghost" className={styles.removeButton} onClick={removeFileCb} aria-label={t('remove', 'Remove')}>
         <TrashCan size={16} className={styles.removeIcon} />
       </Button>
     </div>
