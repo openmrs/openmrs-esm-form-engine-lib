@@ -306,6 +306,52 @@ describe('CommonExpressionHelpers', () => {
     });
   });
 
+  // `yarn test` runs in UTC, where the clocks never change
+  describe.each(['America/Port-au-Prince', 'Asia/Beirut'])(
+    'dates calculated across a clock change in %s',
+    (timezone) => {
+      const currentlyInTreatment = '160429AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+      let originalTimezone: string | undefined;
+
+      beforeEach(() => {
+        originalTimezone = process.env.TZ;
+        process.env.TZ = timezone;
+      });
+
+      afterEach(() => {
+        if (originalTimezone === undefined) {
+          delete process.env.TZ;
+        } else {
+          process.env.TZ = originalTimezone;
+        }
+      });
+
+      it('should return the expected date of delivery', () => {
+        // from summer to winter time, and from winter to summer time
+        expect(helpers.calcEDD(new Date(2026, 5, 1))).toEqual(new Date(2027, 2, 8));
+        expect(helpers.calcEDD(new Date(2026, 0, 1))).toEqual(new Date(2026, 9, 8));
+      });
+
+      it('should return the next visit date', () => {
+        expect(helpers.calcNextVisitDate(new Date(2026, 9, 1), 90)).toEqual(new Date(2026, 11, 30));
+        expect(helpers.calcNextVisitDate(new Date(2026, 9, 1), 90.5)).toEqual(new Date(2026, 11, 30));
+        expect(helpers.calcNextVisitDate(new Date(2026, 1, 1), 90)).toEqual(new Date(2026, 4, 2));
+      });
+
+      it('should return the treatment end date', () => {
+        expect(helpers.calcTreatmentEndDate(new Date(2026, 9, 1), 90, currentlyInTreatment)).toEqual(
+          new Date(2027, 0, 29),
+        );
+        expect(helpers.calcTreatmentEndDate(new Date(2026, 9, 1), 90.5, currentlyInTreatment)).toEqual(
+          new Date(2027, 0, 29),
+        );
+        expect(helpers.calcTreatmentEndDate(new Date(2026, 1, 1), 90, currentlyInTreatment)).toEqual(
+          new Date(2026, 5, 1),
+        );
+      });
+    },
+  );
+
   describe('calcAgeBasedOnDate', () => {
     it('should return the correct age based on the date provided', () => {
       const dateValue = '2021-01-01';
