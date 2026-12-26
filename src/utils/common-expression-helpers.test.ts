@@ -3,6 +3,8 @@ import { vi, describe, it, expect, test, beforeEach, beforeAll, afterEach } from
 import { CommonExpressionHelpers, simpleHash } from './common-expression-helpers';
 import { type FormField, type FormSchema } from '../types';
 import { loadZScoreReferences } from './zscore-service';
+import bfaBoysAbove5 from '../zscore/bfa_boys_5_above.json';
+import bfaGirlsAbove5 from '../zscore/bfa_girls_5_above.json';
 
 describe('CommonExpressionHelpers', () => {
   let helpers: CommonExpressionHelpers;
@@ -455,6 +457,8 @@ describe('z-score helpers', () => {
     age4: '2022-01-10',
     age7: '2019-05-20',
     age12: '2014-02-02',
+    // 171 months, an age at which the median (M) and SD0 are equal in the BMI tables of both sexes
+    age14: '2012-06-15',
     age15: '2011-09-30',
     age16: '2009-11-01',
     adult: '1990-01-01',
@@ -562,6 +566,11 @@ describe('z-score helpers', () => {
     ['calcBMIForAgeZscore', 'M', 'age12', [120, 20], '-3'],
     ['calcBMIForAgeZscore', 'M', 'age12', [140, 35], '-1'],
     ['calcBMIForAgeZscore', 'M', 'age12', [150, 60], '2'],
+    ['calcBMIForAgeZscore', 'M', 'age14', [160, 49], '-1'],
+    ['calcBMIForAgeZscore', 'M', 'age14', [160, 50], '0'],
+    ['calcBMIForAgeZscore', 'M', 'age14', [160, 56], '0'],
+    ['calcBMIForAgeZscore', 'M', 'age14', [160, 57], '1'],
+    ['calcBMIForAgeZscore', 'M', 'age14', [160, 30], '-4'],
     ['calcBMIForAgeZscore', 'M', 'age16', [120, 20], '-4'],
     ['calcBMIForAgeZscore', 'M', 'age16', [140, 35], '-2'],
     ['calcBMIForAgeZscore', 'M', 'age16', [150, 60], '1'],
@@ -574,6 +583,11 @@ describe('z-score helpers', () => {
     ['calcBMIForAgeZscore', 'F', 'age12', [120, 20], '-3'],
     ['calcBMIForAgeZscore', 'F', 'age12', [140, 35], '-1'],
     ['calcBMIForAgeZscore', 'F', 'age12', [150, 60], '2'],
+    ['calcBMIForAgeZscore', 'F', 'age14', [160, 50], '-1'],
+    ['calcBMIForAgeZscore', 'F', 'age14', [160, 51], '0'],
+    ['calcBMIForAgeZscore', 'F', 'age14', [160, 58], '0'],
+    ['calcBMIForAgeZscore', 'F', 'age14', [160, 59], '1'],
+    ['calcBMIForAgeZscore', 'F', 'age14', [160, 30], '-4'],
     ['calcBMIForAgeZscore', 'F', 'age16', [120, 20], '-4'],
     ['calcBMIForAgeZscore', 'F', 'age16', [140, 35], '-2'],
     ['calcBMIForAgeZscore', 'F', 'age16', [150, 60], '1'],
@@ -594,6 +608,7 @@ describe('z-score helpers', () => {
     ['calcHeightForAgeZscore', 'M', 'age12', [95], '-4'],
     ['calcHeightForAgeZscore', 'M', 'age12', [150], '-1'],
     ['calcHeightForAgeZscore', 'M', 'age12', [0], null],
+    ['calcHeightForAgeZscore', 'M', 'age12', [NaN], null],
     ['calcHeightForAgeZscore', 'M', 'adult', [150], null],
     ['calcHeightForAgeZscore', 'F', 'infant30d', [60], '3'],
     ['calcHeightForAgeZscore', 'F', 'infant30d', [95], '4'],
@@ -632,6 +647,23 @@ describe('z-score helpers', () => {
       expect(helpers[helper](...args)).toBe(expected);
     },
   );
+
+  it.each([
+    ['M', bfaBoysAbove5],
+    ['F', bfaGirlsAbove5],
+  ])('calcBMIForAgeZscore for a %s patient with a BMI just above the median returns "0" at every age', (sex, table) => {
+    const scores = table
+      .filter(({ Month }) => Month < 18 * 12)
+      .map(({ Month, SD0 }) => {
+        const birthDate = dayjs().subtract(Month, 'month').toDate();
+        const helpers = new CommonExpressionHelpers(null, { sex, birthDate }, [], {});
+        // With a height of 100 cm the BMI is equal to the weight
+        return [Month, helpers.calcBMIForAgeZscore(100, SD0 + 0.1)];
+      });
+
+    expect(scores).toHaveLength(155);
+    expect(scores.filter(([, score]) => score !== '0')).toEqual([]);
+  });
 
   it.each([
     ['M', 'age2', ['65.2', 7], '-1'],
