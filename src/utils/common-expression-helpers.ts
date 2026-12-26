@@ -1,10 +1,8 @@
 import dayjs from 'dayjs';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
 dayjs.extend(customParseFormat);
-import findIndex from 'lodash/findIndex';
 import filter from 'lodash/filter';
 import first from 'lodash/first';
-import forEach from 'lodash/forEach';
 import last from 'lodash/last';
 import { type FormField } from '../types';
 import { type FormNode } from './expression-runner';
@@ -45,35 +43,24 @@ export class CommonExpressionHelpers {
       return null;
     }
 
-    const refObjectKeys = Object.keys(refSectionObject);
-    const refObjectValues = refObjectKeys.map((key) => refSectionObject[key]);
-    const minimumValue = refObjectValues[1];
-    const minReferencePoint: number[] = [];
+    // Only the SD columns are standard deviations, ordered from the lowest to the highest. The BMI tables also have the
+    // columns L, M and S, and at some ages the median (M) is equal to SD0.
+    const sdColumns = Object.keys(refSectionObject).filter((column) => column.startsWith('SD'));
+    // A measurement below every column gets the lowest score
+    const sdColumn =
+      measurementValue < refSectionObject[sdColumns[0]]
+        ? sdColumns[0]
+        : last(sdColumns.filter((column) => refSectionObject[column] <= measurementValue));
 
-    if (measurementValue < minimumValue) {
-      minReferencePoint.push(minimumValue);
-    } else {
-      forEach(refObjectValues, (value) => {
-        if (value <= measurementValue) {
-          minReferencePoint.push(value);
-        }
-      });
+    if (!sdColumn) {
+      return null;
     }
 
-    const lastReferenceValue = last(minReferencePoint);
-    const lastValueIndex = findIndex(refObjectValues, (o) => o === lastReferenceValue);
-    const SDValue = refObjectKeys[lastValueIndex];
-    let formattedSDValue = SDValue?.replace('SD', '');
+    // SD2neg is -2 and SD2 is 2
+    const score = sdColumn.endsWith('neg') ? `-${sdColumn.charAt(2)}` : sdColumn.charAt(2);
 
-    if (formattedSDValue?.includes('neg')) {
-      formattedSDValue = '-' + formattedSDValue.substring(0, 1);
-    }
-
-    if (formattedSDValue === 'S' || formattedSDValue === 'L' || formattedSDValue === 'M' || formattedSDValue === '-5') {
-      formattedSDValue = '-4';
-    }
-
-    return formattedSDValue ?? null;
+    // The scores go down to -4, but some tables also have a column for -5
+    return score === '-5' ? '-4' : score;
   };
 
   /**
