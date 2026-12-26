@@ -159,6 +159,7 @@ export class CommonExpressionHelpers {
 
   /**
    * Adds days to a date without mutating the original.
+   * Adds calendar days, so the time of day stays the same when the clocks change in between.
    * @param date - The starting date
    * @param days - Number of days to add
    * @returns A new Date object with the days added
@@ -241,7 +242,7 @@ export class CommonExpressionHelpers {
     if (!lmp) {
       return null;
     }
-    return new Date(lmp.getTime() + 280 * 24 * 60 * 60 * 1000);
+    return this.addDaysToDate(lmp, 280);
   };
 
   /**
@@ -301,7 +302,8 @@ export class CommonExpressionHelpers {
    */
   calcNextVisitDate = (followupDate: Date, arvDispensedInDays: number): Date | null => {
     if (followupDate && arvDispensedInDays) {
-      return new Date(followupDate.getTime() + arvDispensedInDays * 24 * 60 * 60 * 1000);
+      // addDaysToDate rounds to whole days, and 90.5 days must not move the visit to day 91
+      return this.addDaysToDate(followupDate, Math.floor(arvDispensedInDays));
     }
     return null;
   };
@@ -325,8 +327,7 @@ export class CommonExpressionHelpers {
     if (!followupDate || !arvDispensedInDays || patientStatus !== '160429AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA') {
       return null;
     }
-    const extraDaysAdded = 30 + arvDispensedInDays;
-    return new Date(followupDate.getTime() + extraDaysAdded * 24 * 60 * 60 * 1000);
+    return this.addDaysToDate(followupDate, 30 + Math.floor(arvDispensedInDays));
   };
 
   /**
