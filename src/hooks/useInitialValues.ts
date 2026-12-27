@@ -9,6 +9,7 @@ const useInitialValues = (
 ) => {
   const [isLoadingInitialValues, setIsLoadingInitialValues] = useState(true);
   const [initialValues, setInitialValues] = useState({});
+  const [initialEncounterDate, setInitialEncounterDate] = useState<Date>();
   const [error, setError] = useState(null);
 
   const contextRef = useRef(context);
@@ -32,6 +33,7 @@ const useInitialValues = (
         .getInitialValues(currentContext)
         .then((values) => {
           setInitialValues(values);
+          setInitialEncounterDate(currentContext.encounterDate);
           setIsLoadingInitialValues(false);
         })
         .catch((error) => {
@@ -42,7 +44,7 @@ const useInitialValues = (
     }
   }, [formProcessor, isLoadingContextDependencies, hasFormFields, hasFormFieldAdapters]);
 
-  return { isLoadingInitialValues, initialValues, error };
+  return { isLoadingInitialValues, initialValues, initialEncounterDate, error };
 };
 
 export default useInitialValues;

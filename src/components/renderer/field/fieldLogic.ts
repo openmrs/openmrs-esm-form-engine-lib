@@ -18,6 +18,31 @@ export function handleFieldLogic(field: FormField, context: FormContextProps) {
   evaluateFieldDependents(field, values, context);
 }
 
+/** Re-evaluates only the expressions with a score that depends on the patient's age at the encounter. */
+export function handleEncounterDateChange(context: FormContextProps) {
+  const { formFields, formJson, methods } = context;
+  const usesEncounterDate = (...expressions: Array<unknown>) =>
+    /calc(HeightForAge|WeightForHeight|BMIForAge)Zscore/.test(JSON.stringify(expressions));
+
+  const dependents = {
+    fieldDependents: new Set(
+      formFields
+        .filter((field) =>
+          usesEncounterDate(field.questionOptions, field.hide, field.disabled, field.meta.readonlyExpression),
+        )
+        .map((field) => field.id),
+    ),
+    sectionDependents: new Set(
+      formJson.pages
+        .flatMap((page) => page.sections ?? [])
+        .filter((section) => usesEncounterDate(section.hide))
+        .map((section) => section.label),
+    ),
+    pageDependents: new Set(formJson.pages.filter((page) => usesEncounterDate(page.hide)).map((page) => page.label)),
+  } as FormField;
+  evaluateFieldDependents(dependents, methods.getValues(), context);
+}
+
 function evaluateFieldAnswerDisabled(field: FormField, values: Record<string, any>, context: FormContextProps) {
   const { sessionMode, formFields, patient, visit, encounterDate } = context;
   field.questionOptions.answers.forEach((answer) => {

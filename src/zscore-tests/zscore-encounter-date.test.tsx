@@ -6,7 +6,7 @@ import { type FetchResponse, openmrsFetch, usePatient, useSession, type Visit } 
 import { mockPatient, mockSessionDataResponse, mockVisit } from '__mocks__';
 import { type FormField, type FormSchema } from '../types';
 import FormEngine from '../form-engine.component';
-import { saveEncounter } from '../api';
+import { getConcept, saveEncounter } from '../api';
 
 const mockOpenmrsFetch = vi.mocked(openmrsFetch);
 const mockSaveEncounter = vi.mocked(saveEncounter);
@@ -246,6 +246,94 @@ describe('Z-scores of a measurement taken on an earlier date', () => {
     await waitFor(() => expect(mockSaveEncounter).toHaveBeenCalledOnce());
   });
 
+  describe('when the visit arrives after the form', () => {
+    const heightWithDefault = {
+      ...height,
+      questionOptions: { ...height.questionOptions, defaultValue: 74.5 },
+    } as FormField;
+
+    it('recalculates the scores of default values', async () => {
+      const { setVisit } = await renderForm([heightWithDefault, score], { visit: undefined });
+      await waitFor(() => expect(scoreInput()).toHaveValue('-4'));
+
+      await setVisit(pastVisit);
+      await waitFor(() => expect(scoreInput()).toHaveValue('0'));
+      await user.click(screen.getByRole('button', { name: /^save/i }));
+
+      await waitFor(() => expect(mockSaveEncounter).toHaveBeenCalledOnce());
+      const { obs } = mockSaveEncounter.mock.calls[0][1];
+      expect(obs.map(({ value }) => value)).toEqual([74.5, '0']);
+    });
+
+    it('recalculates the scores when the visit arrives while they are being calculated', async () => {
+      let finishLoading: (value: null) => void;
+      vi.mocked(getConcept).mockReturnValueOnce(new Promise((resolve) => (finishLoading = resolve)));
+      const slow = textField('slow', 'Slow', {
+        questionOptions: {
+          rendering: 'text',
+          concept: notesConcept,
+          calculate: { calculateExpression: "api.getConcept('any', 'custom:(uuid)')" },
+        },
+      });
+      const { setVisit } = await renderForm([heightWithDefault, score, slow], { visit: undefined });
+      await waitFor(() => expect(getConcept).toHaveBeenCalled());
+
+      await setVisit(pastVisit);
+      await act(async () => finishLoading(null));
+
+      await waitFor(() => expect(scoreInput()).toHaveValue('0'));
+    });
+
+    it('keeps what was typed and updates the rules that use a score', async () => {
+      const hide = { hideWhenExpression: isStunted };
+      const doubled = textField('doubled', 'Doubled', {
+        questionOptions: {
+          rendering: 'text',
+          concept: notesConcept,
+          calculate: { calculateExpression: 'height * 2' },
+        },
+      });
+      const { setVisit } = await renderForm(
+        [
+          height,
+          score,
+          doubled,
+          textField('conditional', 'Conditional field', { hide }),
+          textField('readonly', 'Can be read only', { readonly: isStunted }),
+        ],
+        { visit: undefined },
+        [
+          { label: 'Conditional section', isExpanded: 'true', hide, questions: [textField('inSection', 'In section')] },
+        ] as unknown as FormSchema['pages'][0]['sections'],
+        [
+          {
+            label: 'Conditional page',
+            hide,
+            sections: [{ label: 'Other', isExpanded: 'true', questions: [textField('inPage', 'In page')] }],
+          },
+        ] as unknown as FormSchema['pages'],
+      );
+      await user.type(await screen.findByRole('spinbutton', { name: /^height/i }), '74.5');
+      await user.tab();
+      await waitFor(() => expect(scoreInput()).toHaveValue('-4'));
+      expect(screen.queryByRole('textbox', { name: /^conditional field/i })).not.toBeInTheDocument();
+      const doubledInput = screen.getByRole('textbox', { name: /^doubled/i });
+      await user.clear(doubledInput);
+      await user.type(doubledInput, 'my own value');
+      await user.tab();
+
+      await setVisit(pastVisit);
+
+      await waitFor(() => expect(scoreInput()).toHaveValue('0'));
+      expect(screen.getByRole('spinbutton', { name: /^height/i })).toHaveValue(74.5);
+      expect(screen.getByRole('textbox', { name: /^doubled/i })).toHaveValue('my own value');
+      expect(screen.getByRole('textbox', { name: /^conditional field/i })).toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: /^can be read only/i })).not.toHaveAttribute('readonly');
+      expect(screen.getByRole('textbox', { name: /^in section/i })).toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: /^in page/i })).toBeInTheDocument();
+    });
+  });
+
   function scoreInput() {
     return screen.getByRole('textbox', { name: /^height for age/i });
   }
@@ -267,8 +355,11 @@ describe('Z-scores of a measurement taken on an earlier date', () => {
         ...otherPages,
       ],
     } as FormSchema;
+    const engineProps = { formJson: structuredClone(formJson), patientUUID: patient.id, visit: pastVisit, ...props };
+    let rerender: ReturnType<typeof render>['rerender'];
     await act(async () => {
-      render(<FormEngine formJson={structuredClone(formJson)} patientUUID={patient.id} visit={pastVisit} {...props} />);
+      ({ rerender } = render(<FormEngine {...engineProps} />));
     });
+    return { setVisit: (visit: Visit) => act(async () => rerender(<FormEngine {...engineProps} visit={visit} />)) };
   }
 });
