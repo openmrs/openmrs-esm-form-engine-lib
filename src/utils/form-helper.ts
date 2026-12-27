@@ -79,11 +79,13 @@ export function evaluateDisabled(
   sessionMode: SessionMode,
   patient: fhir.Patient,
   expressionRunnerFn,
+  encounterDate?: Date,
 ) {
   const { value } = node;
   const isDisabled = expressionRunnerFn(value['disabled']?.disableWhenExpression, node, allFields, allValues, {
     mode: sessionMode,
     patient,
+    encounterDate,
   });
   return isDisabled;
 }
@@ -96,11 +98,13 @@ export function evaluateHide(
   patient: fhir.Patient,
   expressionRunnerFn,
   updateFormFieldFn: (field: FormField) => void | null,
+  encounterDate?: Date,
 ) {
   const { value, type } = node;
   const isHidden = expressionRunnerFn(value['hide']?.hideWhenExpression, node, allFields, allValues, {
     mode: sessionMode,
     patient,
+    encounterDate,
   });
   node.value.isHidden = isHidden;
   if (type == 'field' && node.value?.questions?.length) {

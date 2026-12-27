@@ -12,6 +12,7 @@ export function validateForm(context: FormContextProps) {
     formFieldValidators,
     patient,
     sessionMode,
+    encounterDate,
     addInvalidField,
     updateFormField,
     methods: { getValues, trigger },
@@ -31,6 +32,7 @@ export function validateForm(context: FormContextProps) {
             expressionContext: {
               patient,
               mode: sessionMode,
+              encounterDate,
             },
             ...validatorConfig,
           });

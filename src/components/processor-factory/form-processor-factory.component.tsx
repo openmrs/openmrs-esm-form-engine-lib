@@ -39,6 +39,7 @@ const factoryOwnedContextKeys = [
   'visit',
   'sessionMode',
   'sessionDate',
+  'encounterDate',
   'location',
   'currentProvider',
   'layoutType',
@@ -135,6 +136,9 @@ const FormProcessorFactory = ({
     () => ({
       ...baseContext,
       ...mutableContext,
+      encounterDate: mutableContext.domainObjectValue?.encounterDatetime
+        ? new Date(mutableContext.domainObjectValue.encounterDatetime)
+        : baseContext.sessionDate,
     }),
     [baseContext, mutableContext],
   );

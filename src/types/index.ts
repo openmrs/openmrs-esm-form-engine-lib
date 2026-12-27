@@ -12,6 +12,8 @@ export interface FormProcessorContextProps {
   visit: Visit;
   sessionMode: SessionMode;
   sessionDate: Date;
+  /** The date of the loaded encounter, or `sessionDate` for a new one */
+  encounterDate?: Date;
   location: OpenmrsResource;
   currentProvider: OpenmrsResource;
   layoutType: LayoutType;

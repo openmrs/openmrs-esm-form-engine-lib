@@ -25,6 +25,8 @@ export interface ExpressionContext {
   patient: any;
   previousEncounter?: OpenmrsEncounter;
   visit?: Visit;
+  /** The date of the encounter, which can be before today when a past visit is entered or an encounter is edited */
+  encounterDate?: Date;
 }
 
 export type EvaluateReturnType = DefaultEvaluateReturnType | Record<string, any>;
@@ -120,7 +122,7 @@ function getEvaluationContext(
   };
 
   return {
-    ...new CommonExpressionHelpers(node, patient, formFields, fieldValues),
+    ...new CommonExpressionHelpers(node, patient, formFields, fieldValues, context.encounterDate),
     ...getRegisteredExpressionHelpers(),
     ...context,
     ...fieldValues,

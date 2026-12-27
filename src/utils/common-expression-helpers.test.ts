@@ -650,6 +650,66 @@ describe('z-score helpers', () => {
       expect(helpers.calcWeightForHeightZscore(...args)).toBe(expected);
     },
   );
+
+  it('uses the age on the encounter date', () => {
+    const girl = { sex: 'F', birthDate: '2020-03-01' };
+    const scoresOn = (encounterDate?: Date) => {
+      const helpers = new CommonExpressionHelpers(null, girl, [], {}, encounterDate);
+      return [
+        helpers.calcHeightForAgeZscore(74.5),
+        helpers.calcWeightForHeightZscore(74.5, 7.6),
+        helpers.calcBMIForAgeZscore(110, 18.5),
+      ];
+    };
+
+    expect(scoresOn(new Date('2021-03-01T10:00:00Z'))).toEqual(['0', '-3', null]);
+    expect(scoresOn(new Date('2026-03-01T10:00:00Z'))).toEqual(['-4', null, '0']);
+    // without an encounter date, the scores are for today
+    expect(scoresOn()).toEqual(scoresOn(new Date()));
+  });
+
+  it('prefers the encounter date entered in the form, and recalculates when it changes', () => {
+    const score = { id: 'score', type: 'obs' } as FormField;
+    const visitDate = { id: 'visitDate', type: 'encounterDatetime' } as FormField;
+    const scoreWith = (visitDateValue: Date | null) =>
+      new CommonExpressionHelpers(
+        { value: score, type: 'field' },
+        { sex: 'F', birthDate: '2025-03-01' },
+        [visitDate, score],
+        { visitDate: visitDateValue },
+        new Date('2026-09-01T10:00:00Z'),
+      ).calcHeightForAgeZscore(74.5);
+
+    expect(scoreWith(new Date('2026-03-01T10:00:00Z'))).toBe('0');
+    expect(scoreWith(null)).toBe('-3');
+    expect(visitDate.fieldDependents).toEqual(new Set(['score']));
+  });
+
+  // `yarn test` runs in UTC. A date picker without a time gives midnight in the local time zone.
+  it.each(['Africa/Nairobi', 'America/Port-au-Prince'])(
+    'counts whole days from the birth date to an encounter date without a time in %s',
+    (timezone) => {
+      const originalTimezone = process.env.TZ;
+      process.env.TZ = timezone;
+      try {
+        const scoreOn = (encounterDate: Date) =>
+          new CommonExpressionHelpers(
+            null,
+            { sex: 'F', birthDate: '2024-03-01' },
+            [],
+            {},
+            encounterDate,
+          ).calcWeightForHeightZscore(110, 16.8);
+
+        // The weight-for-length table is for children under 2, and the weight-for-height table is from 2
+        expect(scoreOn(new Date(2026, 1, 28))).toBe('-1');
+        expect(scoreOn(new Date(2026, 1, 28, 23))).toBe('-1');
+        expect(scoreOn(new Date(2026, 2, 1))).toBe('-2');
+      } finally {
+        process.env.TZ = originalTimezone;
+      }
+    },
+  );
 });
 
 describe('simpleHash', () => {
