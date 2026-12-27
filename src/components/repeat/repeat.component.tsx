@@ -32,6 +32,7 @@ const Repeat: React.FC<FormFieldInputProps> = ({ field }) => {
     deletedFields,
     setDeletedFields,
     visit,
+    encounterDate,
   } = context;
 
   useEffect(() => {
@@ -58,6 +59,7 @@ const Repeat: React.FC<FormFieldInputProps> = ({ field }) => {
               mode: sessionMode,
               patient: patient,
               visit,
+              encounterDate,
             },
           );
         }
@@ -71,6 +73,7 @@ const Repeat: React.FC<FormFieldInputProps> = ({ field }) => {
               mode: sessionMode,
               patient: patient,
               visit,
+              encounterDate,
             },
           ).then((result) => {
             if (!isEmpty(result)) {

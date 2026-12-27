@@ -18,8 +18,33 @@ export function handleFieldLogic(field: FormField, context: FormContextProps) {
   evaluateFieldDependents(field, values, context);
 }
 
+/** Re-evaluates only the expressions with a score that depends on the patient's age at the encounter. */
+export function handleEncounterDateChange(context: FormContextProps) {
+  const { formFields, formJson, methods } = context;
+  const usesEncounterDate = (...expressions: Array<unknown>) =>
+    /calc(HeightForAge|WeightForHeight|BMIForAge)Zscore/.test(JSON.stringify(expressions));
+
+  const dependents = {
+    fieldDependents: new Set(
+      formFields
+        .filter((field) =>
+          usesEncounterDate(field.questionOptions, field.hide, field.disabled, field.meta.readonlyExpression),
+        )
+        .map((field) => field.id),
+    ),
+    sectionDependents: new Set(
+      formJson.pages
+        .flatMap((page) => page.sections ?? [])
+        .filter((section) => usesEncounterDate(section.hide))
+        .map((section) => section.label),
+    ),
+    pageDependents: new Set(formJson.pages.filter((page) => usesEncounterDate(page.hide)).map((page) => page.label)),
+  } as FormField;
+  evaluateFieldDependents(dependents, methods.getValues(), context);
+}
+
 function evaluateFieldAnswerDisabled(field: FormField, values: Record<string, any>, context: FormContextProps) {
-  const { sessionMode, formFields, patient, visit } = context;
+  const { sessionMode, formFields, patient, visit, encounterDate } = context;
   field.questionOptions.answers.forEach((answer) => {
     const disableExpression = answer.disable?.disableWhenExpression;
     if (disableExpression && disableExpression.includes('myValue')) {
@@ -32,6 +57,7 @@ function evaluateFieldAnswerDisabled(field: FormField, values: Record<string, an
           mode: sessionMode,
           patient,
           visit,
+          encounterDate,
         },
       );
     }
@@ -49,6 +75,7 @@ function evaluateFieldDependents(field: FormField, values: any, context: FormCon
     updateFormField,
     setForm,
     visit,
+    encounterDate,
   } = context;
 
   let shouldUpdateForm = false;
@@ -70,6 +97,7 @@ function evaluateFieldDependents(field: FormField, values: any, context: FormCon
             mode: sessionMode,
             patient,
             visit,
+            encounterDate,
           },
         )
           .then((result) => {
@@ -78,7 +106,7 @@ function evaluateFieldDependents(field: FormField, values: any, context: FormCon
             const { errors, warnings } = validateFieldValue(dependent, result, context.formFieldValidators, {
               formFields,
               values,
-              expressionContext: { patient, mode: sessionMode },
+              expressionContext: { patient, mode: sessionMode, encounterDate },
             });
             if (!dependent.meta.submission) {
               dependent.meta.submission = {};
@@ -107,6 +135,7 @@ function evaluateFieldDependents(field: FormField, values: any, context: FormCon
           patient,
           evaluateExpression,
           updateFormField,
+          encounterDate,
         );
 
         if (targetSection) {
@@ -139,6 +168,7 @@ function evaluateFieldDependents(field: FormField, values: any, context: FormCon
           sessionMode,
           patient,
           evaluateExpression,
+          encounterDate,
         );
       }
       // evaluate conditional required
@@ -176,6 +206,7 @@ function evaluateFieldDependents(field: FormField, values: any, context: FormCon
               mode: sessionMode,
               patient,
               visit,
+              encounterDate,
             },
           );
         });
@@ -192,6 +223,7 @@ function evaluateFieldDependents(field: FormField, values: any, context: FormCon
               mode: sessionMode,
               patient,
               visit,
+              encounterDate,
             },
           );
         });
@@ -206,6 +238,7 @@ function evaluateFieldDependents(field: FormField, values: any, context: FormCon
             mode: sessionMode,
             patient,
             visit,
+            encounterDate,
           },
         );
       }
@@ -220,6 +253,7 @@ function evaluateFieldDependents(field: FormField, values: any, context: FormCon
             mode: sessionMode,
             patient,
             visit,
+            encounterDate,
           },
         );
       }
@@ -241,6 +275,7 @@ function evaluateFieldDependents(field: FormField, values: any, context: FormCon
             patient,
             evaluateExpression,
             updateFormField,
+            encounterDate,
           );
           shouldUpdateForm = true;
           break;
@@ -261,6 +296,7 @@ function evaluateFieldDependents(field: FormField, values: any, context: FormCon
         patient,
         evaluateExpression,
         updateFormField,
+        encounterDate,
       );
       shouldUpdateForm = true;
     });
@@ -277,6 +313,7 @@ export interface ValidatorConfig {
   expressionContext: {
     patient: fhir.Patient;
     mode: SessionMode;
+    encounterDate?: Date;
   };
 }
 

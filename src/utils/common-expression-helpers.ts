@@ -18,16 +18,34 @@ export class CommonExpressionHelpers {
   patient: any = null;
   allFields: FormField[] = [];
   allFieldValues: Record<string, any> = {};
+  encounterDate: Date | undefined;
   api = apiFunctions;
   isEmpty = isValueEmpty;
   dayjs = dayjs;
 
-  constructor(node: FormNode, patient: any, allFields: FormField[], allFieldValues: Record<string, any>) {
+  constructor(
+    node: FormNode,
+    patient: any,
+    allFields: FormField[],
+    allFieldValues: Record<string, any>,
+    encounterDate?: Date,
+  ) {
     this.allFields = allFields;
     this.allFieldValues = allFieldValues;
     this.node = node;
     this.patient = patient;
+    this.encounterDate = encounterDate;
   }
+
+  /**
+   * The date the measurements in the form were taken, for scores that depend on the patient's age: the encounter date
+   * entered in the form, else the date of the encounter, else today. Registers a dependency on the encounter date field.
+   */
+  private getMeasurementDate = (): Date => {
+    const encounterDateField = this.allFields.find((field) => field.type === 'encounterDatetime');
+    registerDependency(this.node, encounterDateField);
+    return this.allFieldValues[encounterDateField?.id] || this.encounterDate || new Date();
+  };
 
   /**
    * Shared helper for Z-score calculations. Finds the standard deviation (SD) value
@@ -485,6 +503,7 @@ export class CommonExpressionHelpers {
 
   /**
    * Calculates the Weight-for-Height Z-score for pediatric patients using WHO growth standards.
+   * Uses the patient's age on the encounter date.
    * Used to assess acute malnutrition (wasting).
    * @param height - Patient's height/length in centimeters (valid range: 45-110 cm under age 2 and 65-120 cm
    * from age 2 to 5). Numeric strings are accepted.
@@ -497,8 +516,11 @@ export class CommonExpressionHelpers {
       return null;
     }
 
-    const birthDate = new Date(this.patient.birthDate);
-    const weightForHeightRef = getWeightForHeightRef(this.patient.sex, birthDate, new Date());
+    const weightForHeightRef = getWeightForHeightRef(
+      this.patient.sex,
+      this.patient.birthDate,
+      this.getMeasurementDate(),
+    );
 
     if (!weightForHeightRef) {
       return null;
@@ -523,6 +545,7 @@ export class CommonExpressionHelpers {
 
   /**
    * Calculates the BMI-for-Age Z-score for pediatric patients using WHO growth standards.
+   * Uses the patient's age on the encounter date.
    * Used to assess both undernutrition and overweight/obesity.
    * @param height - Patient's height in centimeters
    * @param weight - Patient's weight in kilograms
@@ -533,8 +556,7 @@ export class CommonExpressionHelpers {
       return null;
     }
 
-    const birthDate = new Date(this.patient.birthDate);
-    const bmiForAgeRef = getBmiForAgeRef(this.patient.sex, birthDate, new Date());
+    const bmiForAgeRef = getBmiForAgeRef(this.patient.sex, this.patient.birthDate, this.getMeasurementDate());
 
     const heightInMeters = height / 100;
     const bmi = parseFloat((weight / (heightInMeters * heightInMeters)).toFixed(1));
@@ -545,6 +567,7 @@ export class CommonExpressionHelpers {
 
   /**
    * Calculates the Height-for-Age Z-score for pediatric patients using WHO growth standards.
+   * Uses the patient's age on the encounter date.
    * Used to assess chronic malnutrition (stunting).
    * @param height - Patient's height/length in centimeters
    * @param _weight - Unused parameter kept for backward compatibility
@@ -555,8 +578,7 @@ export class CommonExpressionHelpers {
       return null;
     }
 
-    const birthDate = new Date(this.patient.birthDate);
-    const heightForAgeRef = getHeightForAgeRef(this.patient.sex, birthDate, new Date());
+    const heightForAgeRef = getHeightForAgeRef(this.patient.sex, this.patient.birthDate, this.getMeasurementDate());
     const refSectionObject = first(heightForAgeRef);
 
     return this.calculateZScoreFromRef(refSectionObject, height);

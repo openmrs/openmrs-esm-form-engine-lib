@@ -357,6 +357,7 @@ export class EncounterFormProcessor extends FormProcessor {
       formFieldAdapters,
       previousDomainObjectValue,
       visit,
+      encounterDate,
     } = context;
     const node: FormNode = { value: field, type: 'field' };
     const adapter = formFieldAdapters[field.type];
@@ -366,6 +367,7 @@ export class EncounterFormProcessor extends FormProcessor {
         patient: patient,
         previousEncounter: previousDomainObjectValue,
         visit,
+        encounterDate,
       });
       return value ? extractObsValueAndDisplay(field, value) : null;
     }
@@ -381,13 +383,14 @@ async function evaluateCalculateExpression(
   values: Record<string, any>,
   formContext: FormProcessorContextProps,
 ) {
-  const { formFields, sessionMode, patient, visit } = formContext;
+  const { formFields, sessionMode, patient, visit, encounterDate } = formContext;
   const expression = field.questionOptions.calculate.calculateExpression;
   const node: FormNode = { value: field, type: 'field' };
   const context = {
     mode: sessionMode,
     patient: patient,
     visit,
+    encounterDate,
   };
   const value = await evaluateAsyncExpression(expression, node, formFields, values, context);
   if (!isEmpty(value)) {

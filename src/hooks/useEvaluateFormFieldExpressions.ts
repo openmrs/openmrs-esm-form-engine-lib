@@ -11,7 +11,7 @@ export const useEvaluateFormFieldExpressions = (
   formValues: Record<string, any>,
   factoryContext: FormProcessorContextProps,
 ) => {
-  const { formFields, patient, sessionMode, visit } = factoryContext;
+  const { formFields, patient, sessionMode, visit, encounterDate } = factoryContext;
   const [evaluatedFormJson, setEvaluatedFormJson] = useState(factoryContext.formJson);
   const [evaluatedPagesVisibility, setEvaluatedPagesVisibility] = useState(false);
 
@@ -22,6 +22,7 @@ export const useEvaluateFormFieldExpressions = (
         patient,
         mode: sessionMode,
         visit,
+        encounterDate,
       };
       // evaluate hide
       if (field.hide?.hideWhenExpression) {
@@ -118,6 +119,7 @@ export const useEvaluateFormFieldExpressions = (
           patient,
           evaluateExpression,
           null,
+          encounterDate,
         );
       } else {
         page.isHidden = false;
@@ -132,6 +134,7 @@ export const useEvaluateFormFieldExpressions = (
             patient,
             evaluateExpression,
             null,
+            encounterDate,
           );
         } else {
           section.isHidden = false;

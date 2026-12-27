@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useReducer } from 'react';
+import React, { useEffect, useMemo, useReducer, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import PageRenderer from '../page/page.renderer.component';
 import FormProcessorFactory from '../../processor-factory/form-processor-factory.component';
@@ -10,10 +10,13 @@ import { type FormProcessorContextProps } from '../../../types';
 import { useFormStateHelpers } from '../../../hooks/useFormStateHelpers';
 import { pageObserver } from '../../sidebar/page-observer';
 import { isPageContentVisible } from '../../../utils/form-helper';
+import { handleEncounterDateChange } from '../field/fieldLogic';
 
 export type FormRendererProps = {
   processorContext: FormProcessorContextProps;
   initialValues: Record<string, any>;
+  /** The encounter date that `initialValues` were calculated with */
+  initialEncounterDate?: Date;
   isSubForm: boolean;
   setIsLoadingFormDependencies: (formId: string, isLoading: boolean) => void;
 };
@@ -21,6 +24,7 @@ export type FormRendererProps = {
 export const FormRenderer = ({
   processorContext,
   initialValues,
+  initialEncounterDate,
   isSubForm,
   setIsLoadingFormDependencies,
 }: FormRendererProps) => {
@@ -95,6 +99,16 @@ export const FormRenderer = ({
   useEffect(() => {
     registerForm(formJson.name, isSubForm, context);
   }, [formJson.name, isSubForm, context]);
+
+  // The visit can arrive after the initial values were calculated, which moves the encounter date
+  const lastEncounterTime = useRef(initialEncounterDate?.getTime());
+  const encounterTime = processorContext.encounterDate?.getTime();
+  useEffect(() => {
+    if (lastEncounterTime.current !== encounterTime) {
+      lastEncounterTime.current = encounterTime;
+      handleEncounterDateChange(context);
+    }
+  }, [encounterTime]);
 
   useEffect(() => {
     setIsFormDirty(isDirty);

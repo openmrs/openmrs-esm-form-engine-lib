@@ -60,6 +60,7 @@ export const FormFieldRenderer = ({ fieldId, valueAdapter, repeatOptions }: Form
     methods: { control, getValues, getFieldState },
     patient,
     sessionMode,
+    encounterDate,
     formFields,
     formFieldValidators,
     addInvalidField,
@@ -143,7 +144,7 @@ export const FormFieldRenderer = ({ fieldId, valueAdapter, repeatOptions }: Form
       {
         formFields: formFields,
         values: getValues(),
-        expressionContext: { patient, mode: sessionMode },
+        expressionContext: { patient, mode: sessionMode, encounterDate },
       },
     );
 

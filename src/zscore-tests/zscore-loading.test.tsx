@@ -2,7 +2,7 @@ import React from 'react';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { act, render, screen, waitFor } from '@testing-library/react';
-import { type FetchResponse, openmrsFetch, usePatient, useSession } from '@openmrs/esm-framework';
+import { type FetchResponse, openmrsFetch, usePatient, useSession, type Visit } from '@openmrs/esm-framework';
 import { mockPatient, mockSessionDataResponse, mockVisit } from '__mocks__';
 import { zscoreLoadingTestForm } from '__mocks__/forms';
 import { type FormSchema } from '../types';
@@ -33,6 +33,7 @@ vi.mock('../../src/api', async () => {
 // A 12-year-old girl on 30 September 2026, the date these tests run on. The expected z-scores are what the
 // helpers returned for her before their reference tables were loaded on demand.
 const patient = { ...mockPatient, gender: 'female', birthDate: '2014-02-02' };
+const visit = { ...mockVisit, startDatetime: '2026-09-30T08:00:00.000+0000', stopDatetime: null } as unknown as Visit;
 
 describe('Z-score helpers in a form', () => {
   const user = userEvent.setup();
@@ -56,7 +57,7 @@ describe('Z-score helpers in a form', () => {
         <FormEngine
           formJson={structuredClone(zscoreLoadingTestForm) as FormSchema}
           patientUUID={patient.id}
-          visit={mockVisit}
+          visit={visit}
         />,
       );
     });
@@ -75,7 +76,7 @@ describe('Z-score helpers in a form', () => {
         <FormEngine
           formJson={structuredClone(zscoreLoadingTestForm) as FormSchema}
           patientUUID={patient.id}
-          visit={mockVisit}
+          visit={visit}
         />,
       );
     });
@@ -143,6 +144,6 @@ describe('Z-score helpers in a form', () => {
   });
 
   function renderForm() {
-    render(<FormEngine formJson={zscoreLoadingTestForm as FormSchema} patientUUID={patient.id} visit={mockVisit} />);
+    render(<FormEngine formJson={zscoreLoadingTestForm as FormSchema} patientUUID={patient.id} visit={visit} />);
   }
 });

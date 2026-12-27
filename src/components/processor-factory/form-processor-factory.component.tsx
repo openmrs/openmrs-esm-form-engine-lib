@@ -39,6 +39,7 @@ const factoryOwnedContextKeys = [
   'visit',
   'sessionMode',
   'sessionDate',
+  'encounterDate',
   'location',
   'currentProvider',
   'layoutType',
@@ -135,6 +136,9 @@ const FormProcessorFactory = ({
     () => ({
       ...baseContext,
       ...mutableContext,
+      encounterDate: mutableContext.domainObjectValue?.encounterDatetime
+        ? new Date(mutableContext.domainObjectValue.encounterDatetime)
+        : baseContext.sessionDate,
     }),
     [baseContext, mutableContext],
   );
@@ -193,6 +197,7 @@ const FormProcessorFactory = ({
   const {
     isLoadingInitialValues,
     initialValues,
+    initialEncounterDate,
     error: initialValuesError,
   } = useInitialValues(processor, isLoadingCustomDeps || isLoadingCustomHooks || isLoadingConcepts, processorContext);
 
@@ -253,6 +258,7 @@ const FormProcessorFactory = ({
         <FormRenderer
           processorContext={processorContext}
           initialValues={initialValues}
+          initialEncounterDate={initialEncounterDate}
           isSubForm={isSubForm}
           setIsLoadingFormDependencies={setIsLoadingFormDependencies}
         />
