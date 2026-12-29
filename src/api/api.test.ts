@@ -325,8 +325,36 @@ describe('fetchOpenMRSForm', () => {
 
     const result = await fetchOpenMRSForm(FORM_NAME);
 
-    expect(fetchMock).toHaveBeenCalledWith(`${restBaseUrl}/form?q=${FORM_NAME}&v=full`);
+    expect(fetchMock).toHaveBeenCalledWith(`${restBaseUrl}/form?q=${encodeURIComponent(FORM_NAME)}&v=full`);
     expect(result).toBe(activeForm);
+  });
+
+  it('prefers the form with exactly the given name over other matches', async () => {
+    const longerName = { uuid: 'longer-name-uuid', name: `${FORM_NAME} for children`, retired: false };
+    const retiredForm = { uuid: 'retired-form-uuid', name: FORM_NAME, retired: true };
+    const exactName = { uuid: 'exact-name-uuid', name: FORM_NAME, retired: false };
+    mockOpenmrsFetchRoutes([{ match: /\/form\?q=/, response: { results: [longerName, retiredForm, exactName] } }]);
+
+    await expect(fetchOpenMRSForm(FORM_NAME)).resolves.toBe(exactName);
+  });
+
+  it('falls back to the first match when no form has exactly the given name', async () => {
+    const form = { uuid: FORM_UUID, name: FORM_NAME, retired: false };
+    mockOpenmrsFetchRoutes([{ match: /\/form\?q=/, response: { results: [form] } }]);
+
+    await expect(fetchOpenMRSForm(FORM_NAME.toLowerCase())).resolves.toBe(form);
+  });
+
+  it.each(['Vitals & Biometrics', 'Hepatitis B + C', 'Form #2'])('searches for the whole name "%s"', async (name) => {
+    const form = { uuid: FORM_UUID, name, retired: false };
+    const fetchMock = mockOpenmrsFetchRoutes([{ match: /\/form\?q=/, response: { results: [form] } }]);
+
+    await fetchOpenMRSForm(name);
+
+    const [url] = lastRequest(fetchMock);
+    const { searchParams } = new URL(url, 'http://localhost');
+    expect(searchParams.get('q')).toBe(name);
+    expect(searchParams.get('v')).toBe('full');
   });
 
   it('treats name matches without a `retired: false` flag as not found', async () => {
