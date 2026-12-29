@@ -119,18 +119,18 @@ export async function fetchOpenMRSForm(nameOrUUID: string): Promise<OpenmrsForm 
 
   const { url, isUUID } = isUuid(nameOrUUID)
     ? { url: `${restBaseUrl}/form/${nameOrUUID}?v=full`, isUUID: true }
-    : { url: `${restBaseUrl}/form?q=${nameOrUUID}&v=full`, isUUID: false };
+    : { url: `${restBaseUrl}/form?q=${encodeURIComponent(nameOrUUID)}&v=full`, isUUID: false };
 
   const { data: openmrsFormResponse } = await openmrsFetch(url);
   if (isUUID) {
     return openmrsFormResponse;
   }
 
-  if (openmrsFormResponse.results?.length) {
-    const form = openmrsFormResponse.results.find((form) => form.retired === false);
-    if (form) {
-      return form;
-    }
+  // The search also returns forms that only have the given name as a part of their own name.
+  const forms = openmrsFormResponse.results?.filter((form) => form.retired === false) ?? [];
+  const form = forms.find(({ name }) => name === nameOrUUID) ?? forms[0];
+  if (form) {
+    return form;
   }
   throw new Error(`Form with ID "${nameOrUUID}" was not found`);
 }

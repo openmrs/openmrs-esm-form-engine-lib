@@ -41,7 +41,7 @@ interface FormFixtureSkeleton {
 function routesFor(skeleton: FormFixtureSkeleton, body: unknown): FetchRoute[] {
   return [
     {
-      match: (url) => url.includes(`/form?q=${skeleton.name}&`),
+      match: (url) => url.includes(`/form?q=${encodeURIComponent(skeleton.name)}&`),
       respond: () => ({ results: [loadFormFixture(skeleton)] }),
     },
     { match: (url) => url.includes(`/form/${skeleton.uuid}?`), respond: () => loadFormFixture(skeleton) },
@@ -218,6 +218,36 @@ describe('loadFormJson', () => {
     expect(subformPages[0].subform.form.name).toBe('Mini Form');
     expect(subformPages[0].subform.form.encounterType).toBe(MINI_FORM_ENCOUNTER_TYPE);
     expect(subformPages[0].subform.form.encounterType).not.toBe(result.encounterType);
+  });
+
+  it('loads the subform with exactly the given name when other names start with it', async () => {
+    const subform = (name: string, page: string) => ({
+      name,
+      encounterType: COMPOSITE_ENCOUNTER_TYPE,
+      pages: [{ label: page, sections: [] }],
+    });
+    const wrongForm = buildFormSkeleton('Vitals for children', 'vitals-for-children-uuid');
+    const rightForm = buildFormSkeleton('Vitals', 'vitals-uuid');
+    mockOpenmrsFetchRoutes([
+      { match: (url) => url.includes('/form?q=Vitals&'), respond: () => ({ results: [wrongForm, rightForm] }) },
+      {
+        match: (url) => url.includes('/clobdata/vitals-for-children-uuid'),
+        respond: () => subform(wrongForm.name, 'Wrong page'),
+      },
+      { match: (url) => url.includes('/clobdata/vitals-uuid'), respond: () => subform(rightForm.name, 'Vitals page') },
+    ]);
+    const parentForm = {
+      name: 'Visit',
+      encounterType: COMPOSITE_ENCOUNTER_TYPE,
+      pages: [
+        { label: 'Visit page', sections: [] },
+        { isSubform: true, subform: { name: 'Vitals' } },
+      ],
+    } as unknown as FormSchema;
+
+    const result = await loadFormJson(null, parentForm);
+
+    expect(result.pages.map((page) => page.label)).toEqual(['Visit page', 'Vitals page']);
   });
 
   it('promotes a string `encounter` attribute to the encounterType', async () => {

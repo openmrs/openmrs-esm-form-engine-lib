@@ -180,7 +180,7 @@ describe('useFormJson', () => {
 });
 
 function buildPath(path: string) {
-  return when((url: string) => url.includes(path));
+  return when((url: string) => decodeURIComponent(url).includes(path));
 }
 
 function verifyEmbeddedForms(formJson) {
