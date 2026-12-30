@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { debounce } from 'lodash-es';
 import { ComboBox, DropdownSkeleton, Layer, InlineLoading } from '@carbon/react';
 import { useTranslation } from 'react-i18next';
@@ -85,13 +85,6 @@ const UiSelectExtended: React.FC<FormFieldInputProps> = ({ field, errors, warnin
     [config, field.id, getValues],
   );
 
-  const searchTermHasMatchingItem = useCallback(
-    (searchTerm: string) => {
-      return items.some((item) => item.display?.toLowerCase().includes(searchTerm.toLowerCase()));
-    },
-    [items],
-  );
-
   useEffect(() => {
     const dataSource = field.questionOptions?.datasource?.name;
     setConfig(
@@ -133,7 +126,9 @@ const UiSelectExtended: React.FC<FormFieldInputProps> = ({ field, errors, warnin
   }, [dataSource, config, dataSourceDependentValue]);
 
   useEffect(() => {
-    if (dataSource && isSearchable && !isEmpty(searchTerm) && !searchTermHasMatchingItem(searchTerm)) {
+    // The combobox also reports the text of the current answer, which is not a search
+    const isCurrentAnswer = selectedItem && searchTerm === getItemText(selectedItem);
+    if (dataSource && isSearchable && !isEmpty(searchTerm) && !isCurrentAnswer) {
       debouncedSearch(searchTerm, dataSource);
     } else {
       setIsSearching(false);

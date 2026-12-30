@@ -137,6 +137,61 @@ describe('search request lifetime', () => {
     expect(screen.getByText('Selected provider')).toBeInTheDocument();
   });
 
+  it('searches for a term that is a part of the current answer', async () => {
+    vi.mocked(datasource.fetchSingleItem).mockResolvedValue({ uuid: 'malaria', display: 'Malaria' });
+    fetchData.mockResolvedValue([
+      { uuid: 'malaria', display: 'Malaria' },
+      { uuid: 'malnutrition', display: 'Malnutrition' },
+    ]);
+    await renderSearch('malaria');
+    expect(screen.getByRole('combobox')).toHaveValue('Malaria');
+
+    type('Mal');
+    await advance(300);
+
+    expect(fetchData).toHaveBeenCalledExactlyOnceWith('Mal', { tag: 'initial' });
+    expect(screen.getByRole('option', { name: 'Malnutrition' })).toBeInTheDocument();
+  });
+
+  it('searches again when a longer term matches one of the listed items', async () => {
+    // The server only returns its first page, so "Malnutrition" is not among the results for "ma"
+    fetchData.mockResolvedValueOnce([
+      { uuid: 'macular', display: 'Macular edema' },
+      { uuid: 'malaria', display: 'Malaria' },
+    ]);
+    fetchData.mockResolvedValueOnce([
+      { uuid: 'malaria', display: 'Malaria' },
+      { uuid: 'malnutrition', display: 'Malnutrition' },
+    ]);
+    await renderSearch();
+
+    type('ma');
+    await advance(300);
+    type('mal');
+    await advance(300);
+
+    expect(screen.getByRole('option', { name: 'Malnutrition' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Macular edema' })).not.toBeInTheDocument();
+  });
+
+  it('does not search for the text of the current answer', async () => {
+    vi.mocked(datasource.fetchSingleItem).mockResolvedValue({
+      uuid: 'malaria',
+      display: 'Malaria',
+      code: 'B54',
+    } as any);
+    await renderSearch('malaria');
+    expect(screen.getByRole('combobox')).toHaveValue('B54 Malaria');
+    await advance(300);
+
+    type('B54 Malari');
+    await advance(100);
+    type('B54 Malaria');
+    await advance(300);
+
+    expect(fetchData).not.toHaveBeenCalled();
+  });
+
   it('ignores an older response that arrives after the current search', async () => {
     let resolveOld: (items: OpenmrsResource[]) => void;
     fetchData.mockReturnValueOnce(
