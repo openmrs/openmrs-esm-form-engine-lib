@@ -15,6 +15,7 @@ export const FieldValidator: FormFieldValidator = {
       }
     }
     if (field.questionOptions.rendering === 'text') {
+      if (isEmpty(value)) return [];
       const minLength = field.questionOptions.minLength;
       const maxLength = field.questionOptions.maxLength;
 
