@@ -1,6 +1,7 @@
 import { type FormSchema, type PreFilledQuestions } from '../types';
 import { vi, describe, it, expect } from 'vitest';
 import { DefaultFormSchemaTransformer } from './default-schema-transformer';
+import { FieldValidator } from '../validators/form-validator';
 import { testForm } from '__mocks__/forms';
 
 const expectedTransformedSchema = {
@@ -424,6 +425,41 @@ describe('Default form schema transformer', () => {
     const transformedForm = DefaultFormSchemaTransformer.transform(form as FormSchema, {} as PreFilledQuestions);
 
     expect(transformedForm.pages[0].sections[0].questions[0].questionOptions.defaultValue).toBeUndefined();
+  });
+
+  it('should drop the empty min and max of number questions', () => {
+    const form = {
+      pages: [
+        {
+          sections: [
+            {
+              questions: [
+                {
+                  id: 'weight',
+                  type: 'obs',
+                  questionOptions: { rendering: 'number', concept: 'weight', min: '', max: '' },
+                },
+                {
+                  id: 'height',
+                  type: 'obs',
+                  questionOptions: { rendering: 'number', concept: 'height', min: '0', max: '250' },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    } as unknown as FormSchema;
+    const [weight, height] = DefaultFormSchemaTransformer.transform(form).pages[0].sections[0].questions;
+
+    expect(weight.questionOptions).not.toHaveProperty('min');
+    expect(weight.questionOptions).not.toHaveProperty('max');
+    expect(FieldValidator.validate(weight, 70)).toEqual([]);
+    expect(height.questionOptions.min).toEqual('0');
+    expect(height.questionOptions.max).toEqual('250');
+    expect(FieldValidator.validate(height, 300)).toEqual([
+      { resultType: 'error', errCode: 'field.outOfBound', message: 'Value must be lower than 250' },
+    ]);
   });
 
   describe('type and rendering rewrites', () => {

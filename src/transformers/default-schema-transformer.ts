@@ -107,6 +107,12 @@ function sanitizeQuestion(question: FormField) {
   parseBooleanTokenIfPresent(question.questionOptions, 'isTransient');
   parseBooleanTokenIfPresent(question.questionOptions, 'enablePreviousValue');
   parseBooleanTokenIfPresent(question.questionOptions, 'allowMultiple');
+  // Many schemas leave an unused limit as "", which Number() reads as 0
+  for (const limit of ['min', 'max']) {
+    if (typeof question.questionOptions?.[limit] === 'string' && !question.questionOptions[limit].trim()) {
+      delete question.questionOptions[limit];
+    }
+  }
   if (!question.meta) {
     question.meta = {
       submission: null,
