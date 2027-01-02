@@ -151,6 +151,11 @@ describe('FieldValidator - validate', () => {
     expect(validationErrors).toEqual([]);
   });
 
+  it('should accept an empty value when the text field is not required', () => {
+    expect(FieldValidator.validate(textInputField, '', null)).toEqual([]);
+    expect(FieldValidator.validate(textInputField, '   ', null)).toEqual([]);
+  });
+
   // Number Input Validator Tests
   it('should fail for number lesser than the defined min allowed', () => {
     const validationErrors = FieldValidator.validate(numberInputField, 3, null);
